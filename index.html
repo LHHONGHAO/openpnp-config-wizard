@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenPnP 硬件与固件双向同步配置向导 v2</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    header { max-width: 1360px; margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; background: var(--card); padding: 14px 20px; border-radius: 10px; border: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
+    h1 { font-size: 20px; margin: 0; }
+    .subtitle { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .container { max-width: 1360px; margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 20px; }
+    @media (max-width: 960px) {
+      .container { grid-template-columns: 1fr; }
+      body { margin-left: 0; }
+      .opx-dock { display: none; }
+    }
+
+    /* 可收缩配置卡片 */
+    .cfg-layout { display: flex; align-items: stretch; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(17,24,39,.04); }
+    .cfg-nav { flex: 0 0 172px; display: flex; flex-direction: column; border-right: 1px solid #e5e9f0; background: #fafbfd; padding: 6px 0; }
+    .cfg-nav-item { position: relative; display: block; width: 100%; text-align: left; padding: 13px 14px 13px 17px; font-size: 13px; color: #475569; background: transparent; border: none; cursor: pointer; font-family: inherit; }
+    .cfg-nav-item:hover { background: #f1f5fb; }
+    .cfg-nav-item.active { color: #2563eb; font-weight: 700; background: #eef4ff; }
+    .cfg-nav-item.active::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; background: #2563eb; border-radius: 0 3px 3px 0; }
+    .cfg-stage { flex: 1; min-width: 0; }
+    .cfg-stage .acc-card { border: none; box-shadow: none; border-radius: 0; margin: 0; padding: 0; background: #fff; }
+    .cfg-stage .acc-head { display: none; }
+    .cfg-stage .acc-body { padding: 18px 20px; }
+    .acc-card { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin: 22px 0 26px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); overflow: visible; }
+    .acc-head { position: absolute; top: -10px; left: 14px; width: auto; display: inline-flex; justify-content: flex-start; gap: 6px; align-items: center; padding: 0 6px; background: #fff; border: none; cursor: pointer; font-size: 12px; font-weight: 600; color: #64748b; text-align: left; line-height: 18px; }
+    .acc-head:hover { background: #fff; color: var(--primary); }
+    .acc-card.open .acc-head { color: var(--primary); border-bottom: none; }
+    .acc-card:not(.open) { padding-top: 14px; }
+    .acc-arrow { font-size: 12px; color: var(--muted); transition: transform 0.2s; }
+    .acc-card.open .acc-arrow { transform: rotate(180deg); }
+    .acc-body { display: none; padding: 14px 18px 16px; }
+    .acc-card.open .acc-body { display: block; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+    h2 { font-size: 16px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .section-title { font-size: 12px; font-weight: 700; color: var(--muted); margin: 16px 0 8px; letter-spacing: 0.5px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    #nozzleMotorConfig { display: flex; flex-direction: column; gap: 12px; }
+    #nozzleMotorConfig .form-group { display: flex; flex-direction: column; gap: 5px; margin: 0; max-width: 460px; }
+    #nozzleMotorConfig .form-group > label { margin: 0; white-space: nowrap; }
+    #nozzleMotorConfig .form-group > div { display: flex; gap: 6px; }
+    #nozzleMotorConfig select { flex: 1 1 0; min-width: 0; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+    label { font-size: 12px; font-weight: 600; color: #334155; }
+    select, input[type="number"], input[type="text"] {
+      padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: #fff; width: 100%;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--primary); }
+
+    /* 主板卡片与连接状态 */
+    .board-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .board-option { border: 2px solid var(--border); border-radius: 8px; padding: 12px; cursor: pointer; transition: 0.2s; }
+    .board-option.selected { border-color: var(--primary); background: #eff6ff; }
+    .board-option h3 { margin: 0 0 4px; font-size: 14px; }
+    .board-option p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .board-config { margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: #f8fafc; }
+    .board-config-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .board-config-head strong { font-size: 14px; }
+    .board-config-head .badge { margin-left: 8px; }
+    .board-specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .board-spec { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+    .board-spec span { display: block; font-size: 10px; color: var(--muted); }
+    .board-spec b { font-size: 12px; }
+
+    .conn-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 14px; }
+    .serial-log { background: #0f172a; color: #38bdf8; font-family: monospace; font-size: 12px; padding: 10px; border-radius: 6px; height: 95px; overflow-y: auto; margin-top: 10px; line-height: 1.4; }
+    .comm-feedback { padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font-size: 12px; color: var(--muted); min-height: 31px; }
+    .motor-pin-table { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .motor-pin-head, .motor-pin-row { display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 8px; align-items: center; padding: 8px 10px; }
+    .motor-pin-head { background: #f8fafc; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .motor-pin-row { border-top: 1px solid var(--border); }
+    .motor-pin-row strong { color: var(--primary); font-family: monospace; font-size: 13px; }
+    .motor-pin-row select { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; background: #fff; }
+    .motor-pin-row select:focus { outline: none; border-color: var(--primary); }
+
+    /* 轴计算卡片 */
+    .axis-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: #fafbfc; }
+    .axis-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .axis-name { font-weight: 700; font-size: 14px; color: var(--primary); }
+    .calc-result { background: #dbeafe; color: #1e40af; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; font-family: monospace; }
+    .axis-params { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .axis-params .z-field { display: none; }
+    [data-zmode="belt"] .z-belt,
+    [data-zmode="rocker"] .z-rocker,
+    [data-zmode="screw"] .z-screw { display: flex; }
+    .axis-note { margin-top: 8px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .axis-note.warn { color: var(--warn); }
+    .hint { margin-top: 8px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    /* 调试台按钮 */
+    .debug-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .debug-box { border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: #f8fafc; }
+    .debug-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed #e2e8f0; }
+    .debug-row:last-child { border-bottom: none; }
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* 按钮与徽章 */
+    .btn { padding: 7px 12px; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 5px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #059669; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .btn-active-state { background: #10b981 !important; color: #fff !important; border-color: #10b981 !important; }
+
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+    .badge-ok { background: #d1fae5; color: #065f46; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-off { background: #e2e8f0; color: #475569; }
+
+    /* 左侧常驻 OpenPnP 面板（可拖动调宽） */
+    :root { --opxdock-w: 700px; }
+    body { margin-left: calc(var(--opxdock-w, 700px) + 18px); }
+    .opx-dock { position: fixed; left: 0; top: 0; bottom: 0; width: var(--opxdock-w, 700px); background: #eef1f6; border-right: 1px solid #dbe1ea; z-index: 100; overflow: hidden; padding: 12px 10px; box-sizing: border-box; display: flex; flex-direction: column; }
+    .opx-dock .opx-root { min-width: 380px; }
+    .opx-resizer { position: fixed; top: 0; bottom: 0; left: calc(var(--opxdock-w, 700px) - 3px); width: 7px; cursor: col-resize; z-index: 101; }
+    .opx-resizer:hover { background: rgba(37,99,235,0.28); }
+    .container.preview-collapsed { grid-template-columns: 1fr; }
+
+    /* ===== OpenPnP 复刻页面（STEP 04，1:1 布局与样式） ===== */
+    .opx-root { background: #f6f8fb; border: none; border-radius: 14px; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #1a1a1a; padding: 6px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .opx-fieldset { border: 1px solid #e4e8f0; border-radius: 12px; margin: 8px; padding: 12px 12px 12px; position: relative; background: #fff; box-shadow: 0 1px 4px rgba(17,24,39,.04); }
+    .opx-fieldset.cam-field { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .opx-fieldset.cam-field .opx-camwrap { flex: 1; min-height: 0; height: auto; }
+    .opx-fieldset.machine-field { flex: none; }
+    .opx-legend { position: absolute; top: -9px; left: 12px; background: #fff; padding: 0 6px; font-size: 12px; color: #64748b; font-weight: 600; }
+    .opx-combo { display: flex; align-items: center; border: 1px solid #9a9a9a; background: #fff; padding: 3px 8px; font-size: 13px; gap: 7px; }
+    .opx-combo .opx-arrow { margin-left: auto; color: #777; font-size: 10px; }
+    .opx-camwrap { display: flex; gap: 1px; margin-top: 8px; background: #fff; border: 1px solid #c0c0c0; height: 560px; }
+    .opx-cam { flex: 1; position: relative; background: #000; overflow: hidden; }
+    .opx-cam.bottom { background: linear-gradient(#000 0 39%, #191919 39% 65%, #000 65% 100%); }
+    .opx-sun { position: absolute; top: 6px; right: 10px; width: 40px; height: 40px; opacity: 0.85; }
+    .opx-reticle { position: absolute; width: 56px; height: 56px; border: 1.5px solid #e8e8e8; border-radius: 50%; }
+    .opx-reticle.sq { border-radius: 0; }
+    .opx-fid { position: absolute; color: #dcdcdc; font-size: 18px; letter-spacing: 1px; display: flex; align-items: center; gap: 5px; }
+    .opx-fid-icon { width: 15px; height: 15px; border: 2.5px solid #c93030; border-radius: 50%; display: inline-block; position: relative; }
+    .opx-fid-icon::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 2.5px; margin-top: -1px; background: #c93030; }
+    .opx-nozzle-asm { position: absolute; }
+    .opx-cam-btn { position: absolute; left: 10px; bottom: 12px; background: #000; color: #dcdcdc; border: 1px solid #aaa; border-radius: 3px; font-size: 12px; padding: 3px 10px; }
+    .opx-tabs { display: flex; gap: 4px; margin: 12px 10px 0; background: #eef1f6; padding: 4px; border-radius: 10px; width: max-content; }
+    .opx-tab { padding: 6px 14px; font-size: 13px; border: none; background: transparent; cursor: pointer; border-radius: 7px; color: #5b6472; transition: all .15s; }
+    .opx-tab:hover { color: #1f2937; background: #e3e8f0; }
+    .opx-tab.active { background: #fff; color: #1d4ed8; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,40,.12); }
+    .opx-jogcard { border: 1px solid #e4e8f0; border-radius: 12px; background: #fff; margin: 10px 10px 12px; padding: 12px 14px 14px; position: relative; box-shadow: 0 2px 10px rgba(17,24,39,.05); }
+    .opx-reset { position: absolute; top: 10px; right: 12px; z-index: 30; font-size: 12px; padding: 5px 11px; border: 1px solid #d3d9e3; border-radius: 8px; background: #fff; color: #475467; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,.05); transition: all .15s; }
+    .opx-reset:hover { background: #f2f6ff; border-color: #9db8f0; color: #1d4ed8; }
+    .opx-grid { position: relative; width: 100%; }
+    .opx-btn { width: 38px; height: 36px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; cursor: grab; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(16,24,40,.06); transition: box-shadow .15s, transform .08s, border-color .15s, background .15s; }
+    .opx-btn:hover { border-color: #b9cdf3; background: #f7faff; box-shadow: 0 3px 8px rgba(37,99,235,.14); }
+    .opx-btn:active { transform: translateY(1px); background: #eef3fd; }
+    .opx-btn img { width: 18px; height: 18px; display: block; }
+    .opx-btn img.lg { width: 20px; height: 20px; }
+    .opx-lbl-big { font-size: 19px; font-weight: 600; color: #334155; text-align: center; letter-spacing: .3px; }
+    .opx-lbl-slider { font-size: 11px; color: #64748b; text-align: center; line-height: 1.3; }
+    .opx-sliderbox { display: flex; gap: 6px; align-items: stretch; justify-content: center; width: 56px; height: 154px; padding: 2px 0; }
+    .opx-ticks { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: #94a3b8; text-align: right; font-variant-numeric: tabular-nums; }
+    .opx-vslider { writing-mode: vertical-lr; direction: rtl; height: 100%; accent-color: #3b82f6; width: 20px; }
+    .opx-grid.compact .opx-btn { width: 32px; height: 30px; }
+    .opx-grid.compact .opx-btn img { width: 16px; height: 16px; }
+    .opx-grid.compact .opx-sliderbox { width: 48px; gap: 3px; }
+    .opx-grid.compact .opx-vslider { width: 16px; }
+    .opx-grid.compact .opx-ticks { font-size: 10px; }
+    .opx-subtabpane { display: none; padding: 6px 2px; height: 252px; overflow: hidden; }
+    .opx-subtabpane.active { display: block; }
+    .opx-actrow { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 5px 2px; }
+    .opx-actrow .opx-actname { width: 150px; }
+    .opx-spbtn { padding: 6px 16px; font-size: 13px; border: 1px solid #8f8f8f; border-radius: 3px; background: linear-gradient(#fdfdfd, #e4e4e4); cursor: pointer; margin-right: 8px; }
+    .opx-safety { padding: 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+
+    .footer-nav { display: flex; justify-content: space-between; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+
+    /* 机架示意图 */
+    .schematic-card { margin-top: 16px; border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--card); }
+    .schematic-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .schematic-title { font-size: 13px; font-weight: 700; }
+    .schematic-meta { font-size: 12px; color: var(--muted); }
+    .schematic-svg { width: 100%; height: auto; display: block; }
+    .schematic-svg text { font-family: inherit; }
+    .schematic-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+    .sc-legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .sc-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--success); display: inline-block; }
+    .sc-dot.bad { background: var(--danger); }
+    .schematic-note { display: none; margin-top: 8px; font-size: 12px; color: var(--danger); }
+    .schematic-note.show { display: block; }
+    .sc-frame { fill: var(--bg); stroke: var(--border); stroke-width: 2; }
+    .sc-rail { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
+    .sc-belt { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; opacity: 0.55; }
+    .sc-head { fill: var(--card); stroke: var(--primary); stroke-width: 1.5; }
+    .sc-nozzle { fill: var(--primary); }
+    .sc-label { fill: var(--muted); font-size: 12px; }
+    .sc-strong { fill: var(--text); font-size: 12px; font-weight: 600; }
+    .rocker-card { margin-top: 12px; }
+    .rock-beam { stroke: var(--text); stroke-width: 7; stroke-linecap: round; }
+    .rock-stand { stroke: var(--muted); stroke-width: 3; }
+    .rock-pivot { fill: var(--card); stroke: var(--text); stroke-width: 2; }
+    .rock-guide { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 4; opacity: .8; }
+    .rock-contact { fill: var(--danger); stroke: var(--card); stroke-width: 1.5; }
+    .rock-motor { fill: var(--card); stroke: var(--muted); stroke-width: 1.5; }
+    .rock-nozzle { stroke: var(--primary); stroke-width: 3; }
+    .rock-tip { fill: var(--primary); }
+    .rock-dim { stroke: var(--primary); stroke-width: 1.5; }
+    .rock-tick { stroke: var(--primary); stroke-width: 1.5; }
+    .rock-dim-label { fill: var(--primary); font-size: 13px; font-weight: 700; }
+    .rock-label { fill: var(--muted); font-size: 12px; }
+    .rock-strong { fill: var(--text); font-size: 12px; font-weight: 600; }
+    .rock-formula { fill: var(--muted); font-size: 12px; }
+    .sc-dim { stroke: var(--muted); stroke-width: 1; fill: none; }
+    .sc-arrow { stroke: var(--primary); stroke-width: 2; fill: none; }
+    .sc-arrow.bad { stroke: var(--danger); }
+    .sc-arrow-head { fill: var(--primary); }
+    .sc-limit { fill: var(--card); stroke: var(--muted); stroke-width: 2; opacity: .5; }
+    .sc-limit.active { fill: var(--success); stroke: var(--success); opacity: 1; }
+    .sc-limit.active.bad { fill: var(--danger); stroke: var(--danger); }
+    @media (max-width: 960px) {
+      .axis-params { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>OpenPnP 硬件与固件双向同步配置向导 <span style="font-size:12px; color:#2563eb;">v2.0</span></h1>
+    <div class="subtitle">连接主板 → 自动计算步进角/齿距 → 实时调试方向与气阀 → 同步生成 config.txt & machine.xml</div>
+  </div>
+  <div class="header-actions">
+    <span class="badge badge-off" id="connStatus">● 主板未连接</span>
+    <span class="badge badge-ok" id="pinStatus">引脚无冲突</span>
+    <button class="btn btn-success" onclick="writeToBoardSD()">⚡ 一键写入主板TF卡并重启</button>
+  </div>
+</header>
+
+<div class="opx-dock" id="opxDock">
+<div class="opx-root">
+  <div class="opx-fieldset cam-field">
+    <span class="opx-legend">相机</span>
+    <div class="opx-combo"><span>🗒</span><span>Show All Vertical</span><span class="opx-arrow">▼</span></div>
+    <div class="opx-camwrap">
+<div class="opx-cam">
+  <svg class="opx-sun" viewBox="0 0 40 40"><circle cx="20" cy="20" r="10.8" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/><circle cx="20" cy="20" r="10.8" fill="none" stroke="rgba(20,20,20,0.85)" stroke-width="2"/><g stroke="rgba(255,255,255,0.45)" stroke-width="4" stroke-linecap="round"><line x1="25.8" y1="6.3" x2="28.6" y2="1.7"/><line x1="33.7" y1="14.2" x2="38.3" y2="11.4"/><line x1="33.7" y1="25.8" x2="38.3" y2="28.6"/><line x1="25.8" y1="33.7" x2="28.6" y2="38.3"/><line x1="14.2" y1="33.7" x2="11.4" y2="38.3"/><line x1="6.3" y1="25.8" x2="1.7" y2="28.6"/><line x1="6.3" y1="14.2" x2="1.7" y2="11.4"/><line x1="14.2" y1="6.3" x2="11.4" y2="1.7"/></g><g stroke="rgba(20,20,20,0.85)" stroke-width="2" stroke-linecap="round"><line x1="25.8" y1="6.3" x2="28.6" y2="1.7"/><line x1="33.7" y1="14.2" x2="38.3" y2="11.4"/><line x1="33.7" y1="25.8" x2="38.3" y2="28.6"/><line x1="25.8" y1="33.7" x2="28.6" y2="38.3"/><line x1="14.2" y1="33.7" x2="11.4" y2="38.3"/><line x1="6.3" y1="25.8" x2="1.7" y2="28.6"/><line x1="6.3" y1="14.2" x2="1.7" y2="11.4"/><line x1="14.2" y1="6.3" x2="11.4" y2="1.7"/></g></svg>
+  <div class="opx-reticle" style="left: 21%; top: 29%;"></div>
+  <div class="opx-nozzle-asm" style="left: 58%; top: 35%; width: 88px; height: 58px;">
+    <div style="position:absolute; left:0; bottom:0; width:78px; height:40px; border-left:2px solid #8a8a8a; border-bottom:2px solid #8a8a8a;"></div>
+    <div style="position:absolute; right:0; top:0; width:42px; height:13px; background:#b32c2c; border:1px solid #d8d8d8;"></div>
+  </div>
+  <div class="opx-fid" style="left: 58%; top: 44%;"><span class="opx-fid-icon"></span> FID1</div>
+  <div class="opx-reticle sq" style="left: 34%; top: 53%;"></div>
+  <button class="opx-cam-btn">Top</button>
+</div>
+<div class="opx-cam bottom">
+  <svg class="opx-sun" viewBox="0 0 40 40"><circle cx="20" cy="20" r="10.8" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/><circle cx="20" cy="20" r="10.8" fill="none" stroke="rgba(20,20,20,0.85)" stroke-width="2"/><g stroke="rgba(255,255,255,0.45)" stroke-width="4" stroke-linecap="round"><line x1="25.8" y1="6.3" x2="28.6" y2="1.7"/><line x1="33.7" y1="14.2" x2="38.3" y2="11.4"/><line x1="33.7" y1="25.8" x2="38.3" y2="28.6"/><line x1="25.8" y1="33.7" x2="28.6" y2="38.3"/><line x1="14.2" y1="33.7" x2="11.4" y2="38.3"/><line x1="6.3" y1="25.8" x2="1.7" y2="28.6"/><line x1="6.3" y1="14.2" x2="1.7" y2="11.4"/><line x1="14.2" y1="6.3" x2="11.4" y2="1.7"/></g><g stroke="rgba(20,20,20,0.85)" stroke-width="2" stroke-linecap="round"><line x1="25.8" y1="6.3" x2="28.6" y2="1.7"/><line x1="33.7" y1="14.2" x2="38.3" y2="11.4"/><line x1="33.7" y1="25.8" x2="38.3" y2="28.6"/><line x1="25.8" y1="33.7" x2="28.6" y2="38.3"/><line x1="14.2" y1="33.7" x2="11.4" y2="38.3"/><line x1="6.3" y1="25.8" x2="1.7" y2="28.6"/><line x1="6.3" y1="14.2" x2="1.7" y2="11.4"/><line x1="14.2" y1="6.3" x2="11.4" y2="1.7"/></g></svg>
+  <div class="opx-reticle" style="left: 46%; top: 29%;"></div>
+  <div class="opx-reticle sq" style="left: 42%; top: 53%;"></div>
+  <button class="opx-cam-btn">Bottom</button>
+</div>
+    </div>
+  </div>
+
+  <div class="opx-fieldset machine-field" style="padding-bottom: 0;">
+    <span class="opx-legend">机器控件</span>
+    <div class="opx-combo"><span>🗒</span><span>Nozzle: N1 - NT1 (Head: H1)</span><span class="opx-arrow">▼</span></div>
+    <div class="opx-tabs">
+<button class="opx-tab active" onclick="switchJogTab('jog', this)">操作面板</button>
+<button class="opx-tab" onclick="switchJogTab('special', this)">特殊功能</button>
+<button class="opx-tab" onclick="switchJogTab('actuator', this)">执行器</button>
+<button class="opx-tab" onclick="switchJogTab('safety', this)">安全选项</button>
+    </div>
+    <div class="opx-jogcard">
+<button class="opx-reset" onclick="resetOpLayout()" title="恢复默认布局">↺ 恢复布局</button>
+<div class="opx-subtabpane active" id="opxpane_jog">
+  <div class="opx-grid">
+    <!-- row 1: labels -->
+    <button class="opx-btn" onclick="sendGcode('G28')" style="grid-column: 1; grid-row: 1;" title="全轴归零 (G28)"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiBoZWlnaHQ9IjE4IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0xMCAyMHYtNmg0djZoNXYtOGgzTDEyIDMgMiAxMmgzdjh6Ii8+CiAgICA8cGF0aCBkPSJNMCAwaDI0djI0SDB6IiBmaWxsPSJub25lIi8+Cjwvc3ZnPg==" alt=""></button>
+    <span></span><span></span>
+    <span class="opx-lbl-big">X/Y</span>
+    <span></span>
+    <span class="opx-lbl-big">Z</span>
+    <span></span>
+    <span class="opx-lbl-slider">距离/角度<br>[mm/deg]</span>
+    <span class="opx-lbl-slider">全局速度<br>[%]</span>
+    <span></span>
+    <!-- row 2: up arrows + sliders -->
+    <span></span><span></span><span></span>
+    <button class="opx-btn" onclick="jogJn('Y', 1)" style="grid-column: 4; grid-row: 2;" title="Y+"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiBoZWlnaHQ9IjE4IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0wIDBoMjR2MjRIMFYweiIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTQgMTJsMS40MSAxLjQxTDExIDcuODNWMjBoMlY3LjgzbDUuNTggNS41OUwyMCAxMmwtOC04LTggOHoiLz4KPC9zdmc+" alt=""></button>
+    <span></span>
+    <button class="opx-btn" onclick="jogJn('Z', 1)" style="grid-column: 6; grid-row: 2;" title="Z+"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiBoZWlnaHQ9IjE4IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0wIDBoMjR2MjRIMFYweiIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTQgMTJsMS40MSAxLjQxTDExIDcuODNWMjBoMlY3LjgzbDUuNTggNS41OUwyMCAxMmwtOC04LTggOHoiLz4KPC9zdmc+" alt=""></button>
+    <span></span>
+    <div class="opx-sliderbox" style="grid-column: 8; grid-row: 2 / 6;">
+      <div class="opx-ticks"><span>10.0</span><span>1.0</span><span>0.1</span><span>0.01</span><span>0.001</span></div>
+      <input type="range" class="opx-vslider" id="jnDist" min="1" max="5" step="1" value="4" title="点动距离增量">
+    </div>
+    <div class="opx-sliderbox" style="grid-column: 9; grid-row: 2 / 6;">
+      <div class="opx-ticks"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+      <input type="range" class="opx-vslider" id="jnSpeed" min="0" max="100" step="1" value="100" title="全局速度">
+    </div>
+    <button class="opx-btn" onclick="logSerial('定位吸嘴至相机中心（离线预览）')" style="grid-column: 10; grid-row: 2;" title="定位选中吸嘴"><img class="lg" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjxzdmcKICAgeG1sbnM6c2tldGNoPSJodHRwOi8vd3d3LmJvaGVtaWFuY29kaW5nLmNvbS9za2V0Y2gvbnMiCiAgIHhtbG5zOmRjPSJodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLyIKICAgeG1sbnM6Y2M9Imh0dHA6Ly9jcmVhdGl2ZWNvbW1vbnMub3JnL25zIyIKICAgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIgogICB4bWxuczpzdmc9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgIHhtbG5zOnNvZGlwb2RpPSJodHRwOi8vc29kaXBvZGkuc291cmNlZm9yZ2UubmV0L0RURC9zb2RpcG9kaS0wLmR0ZCIKICAgeG1sbnM6aW5rc2NhcGU9Imh0dHA6Ly93d3cuaW5rc2NhcGUub3JnL25hbWVzcGFjZXMvaW5rc2NhcGUiCiAgIHNvZGlwb2RpOmRvY25hbWU9InBvc2l0aW9uLW5venpsZS5zdmciCiAgIGlua3NjYXBlOnZlcnNpb249IjAuOTIuMCAxNTMwMSIKICAgaWQ9InN2ZzIiCiAgIHZlcnNpb249IjEuMSIKICAgdmlld0JveD0iMCAwIDI0IDI0IgogICBoZWlnaHQ9IjI1LjYiCiAgIHdpZHRoPSIyNS42Ij4KICA8bWV0YWRhdGEKICAgICBpZD0ibWV0YWRhdGExNSI+CiAgICA8cmRmOlJERj4KICAgICAgPGNjOldvcmsKICAgICAgICAgcmRmOmFib3V0PSIiPgogICAgICAgIDxkYzpmb3JtYXQ+aW1hZ2Uvc3ZnK3htbDwvZGM6Zm9ybWF0PgogICAgICAgIDxkYzp0eXBlCiAgICAgICAgICAgcmRmOnJlc291cmNlPSJodHRwOi8vcHVybC5vcmcvZGMvZGNtaXR5cGUvU3RpbGxJbWFnZSIgLz4KICAgICAgICA8ZGM6dGl0bGU+cG9zaXRpb24tbm96emxlPC9kYzp0aXRsZT4KICAgICAgPC9jYzpXb3JrPgogICAgPC9yZGY6UkRGPgogIDwvbWV0YWRhdGE+CiAgPHNvZGlwb2RpOm5hbWVkdmlldwogICAgIGlua3NjYXBlOmd1aWRlLWJib3g9InRydWUiCiAgICAgc2hvd2d1aWRlcz0idHJ1ZSIKICAgICBpbmtzY2FwZTpzbmFwLXRleHQtYmFzZWxpbmU9InRydWUiCiAgICAgaW5rc2NhcGU6c25hcC1wYWdlPSJ0cnVlIgogICAgIGlua3NjYXBlOnNuYXAtb2JqZWN0LW1pZHBvaW50cz0idHJ1ZSIKICAgICBpbmtzY2FwZTpzbmFwLWNlbnRlcj0idHJ1ZSIKICAgICBpbmtzY2FwZTpzbmFwLW1pZHBvaW50cz0idHJ1ZSIKICAgICBpbmtzY2FwZTpzbmFwLXNtb290aC1ub2Rlcz0idHJ1ZSIKICAgICBpbmtzY2FwZTpvYmplY3Qtbm9kZXM9InRydWUiCiAgICAgaW5rc2NhcGU6c25hcC1pbnRlcnNlY3Rpb24tcGF0aHM9InRydWUiCiAgICAgaW5rc2NhcGU6b2JqZWN0LXBhdGhzPSJ0cnVlIgogICAgIHNob3dib3JkZXI9ImZhbHNlIgogICAgIGlua3NjYXBlOmN1cnJlbnQtbGF5ZXI9Imc0MTQ4IgogICAgIGlua3NjYXBlOndpbmRvdy1tYXhpbWl6ZWQ9IjEiCiAgICAgaW5rc2NhcGU6d2luZG93LXk9IjQyMCIKICAgICBpbmtzY2FwZTp3aW5kb3cteD0iMCIKICAgICBpbmtzY2FwZTpjeT0iMTYuODcxMTcyIgogICAgIGlua3NjYXBlOmN4PSI3LjIzMzU0MTgiCiAgICAgaW5rc2NhcGU6em9vbT0iMTYiCiAgICAgc2hvd2dyaWQ9ImZhbHNlIgogICAgIGlkPSJuYW1lZHZpZXcxMyIKICAgICBpbmtzY2FwZTp3aW5kb3ctaGVpZ2h0PSIxMDUxIgogICAgIGlua3NjYXBlOndpbmRvdy13aWR0aD0iMTkyMCIKICAgICBpbmtzY2FwZTpwYWdlc2hhZG93PSIyIgogICAgIGlua3NjYXBlOnBhZ2VvcGFjaXR5PSIwIgogICAgIGd1aWRldG9sZXJhbmNlPSIxMCIKICAgICBncmlkdG9sZXJhbmNlPSIxMCIKICAgICBvYmplY3R0b2xlcmFuY2U9IjEwIgogICAgIGJvcmRlcm9wYWNpdHk9IjEiCiAgICAgYm9yZGVyY29sb3I9IiM2NjY2NjYiCiAgICAgcGFnZWNvbG9yPSIjZmZmZmZmIj4KICAgIDxzb2RpcG9kaTpndWlkZQogICAgICAgcG9zaXRpb249IjEyLDE2LjUiCiAgICAgICBvcmllbnRhdGlvbj0iMSwwIgogICAgICAgaWQ9Imd1aWRlNDE0OCIKICAgICAgIGlua3NjYXBlOmxhYmVsPSIiCiAgICAgICBpbmtzY2FwZTpjb2xvcj0icmdiKDAsMCwyNTUpIgogICAgICAgaW5rc2NhcGU6bG9ja2VkPSJmYWxzZSIgLz4KICAgIDxzb2RpcG9kaTpndWlkZQogICAgICAgcG9zaXRpb249IjI0LjYxNjY5OSwxNCIKICAgICAgIG9yaWVudGF0aW9uPSIwLDEiCiAgICAgICBpZD0iZ3VpZGU0MTUwIgogICAgICAgaW5rc2NhcGU6bGFiZWw9IiIKICAgICAgIGlua3NjYXBlOmNvbG9yPSJyZ2IoMCwwLDI1NSkiCiAgICAgICBpbmtzY2FwZTpsb2NrZWQ9ImZhbHNlIiAvPgogICAgPHNvZGlwb2RpOmd1aWRlCiAgICAgICBwb3NpdGlvbj0iMTYuMDYyNSw3Ljk5OTk5OTkiCiAgICAgICBvcmllbnRhdGlvbj0iMCwxIgogICAgICAgaWQ9Imd1aWRlNDE1MiIKICAgICAgIGlua3NjYXBlOmxhYmVsPSIiCiAgICAgICBpbmtzY2FwZTpjb2xvcj0icmdiKDAsMCwyNTUpIgogICAgICAgaW5rc2NhcGU6bG9ja2VkPSJmYWxzZSIgLz4KICAgIDxzb2RpcG9kaTpndWlkZQogICAgICAgcG9zaXRpb249IjUuOTk5OTk5OSwxNC4zIgogICAgICAgb3JpZW50YXRpb249IjEsMCIKICAgICAgIGlkPSJndWlkZTQxNTQiCiAgICAgICBpbmtzY2FwZTpsYWJlbD0iIgogICAgICAgaW5rc2NhcGU6Y29sb3I9InJnYigwLDAsMjU1KSIKICAgICAgIGlua3NjYXBlOmxvY2tlZD0iZmFsc2UiIC8+CiAgICA8c29kaXBvZGk6Z3VpZGUKICAgICAgIHBvc2l0aW9uPSIxOCwxOCIKICAgICAgIG9yaWVudGF0aW9uPSIxLDAiCiAgICAgICBpZD0iZ3VpZGU0MTU2IgogICAgICAgaW5rc2NhcGU6bG9ja2VkPSJmYWxzZSIgLz4KICAgIDxzb2RpcG9kaTpndWlkZQogICAgICAgcG9zaXRpb249IjMyLjE3MzM1OSwyMCIKICAgICAgIG9yaWVudGF0aW9uPSIwLDEiCiAgICAgICBpZD0iZ3VpZGU0MjA1IgogICAgICAgaW5rc2NhcGU6bGFiZWw9IiIKICAgICAgIGlua3NjYXBlOmNvbG9yPSJyZ2IoMCwwLDI1NSkiCiAgICAgICBpbmtzY2FwZTpsb2NrZWQ9ImZhbHNlIiAvPgogICAgPHNvZGlwb2RpOmd1aWRlCiAgICAgICBwb3NpdGlvbj0iNDIuNjI0OTk5LDIuNSIKICAgICAgIG9yaWVudGF0aW9uPSIwLDEiCiAgICAgICBpZD0iZ3VpZGU0MjA3IgogICAgICAgaW5rc2NhcGU6bGFiZWw9IiIKICAgICAgIGlua3NjYXBlOmNvbG9yPSJyZ2IoMCwwLDI1NSkiCiAgICAgICBpbmtzY2FwZTpsb2NrZWQ9ImZhbHNlIiAvPgogIDwvc29kaXBvZGk6bmFtZWR2aWV3PgogIDwhLS0gR2VuZXJhdG9yOiBTa2V0Y2ggMy4yLjIgKDk5ODMpIC0gaHR0cDovL3d3dy5ib2hlbWlhbmNvZGluZy5jb20vc2tldGNoIC0tPgogIDx0aXRsZQogICAgIGlkPSJ0aXRsZTQiPnBvc2l0aW9uLW5venpsZTwvdGl0bGU+CiAgPGRlc2MKICAgICBpZD0iZGVzYzYiPkNyZWF0ZWQgd2l0aCBTa2V0Y2guPC9kZXNjPgogIDxkZWZzCiAgICAgaWQ9ImRlZnM4IiAvPgogIDxnCiAgICAgdHJhbnNmb3JtPSJtYXRyaXgoMS4wMDk0ODI4LDAsMCwwLjk2ODcxNjg2LC0wLjExNTg5NjgsMC4xMzE3NTcxNykiCiAgICAgc3R5bGU9ImZpbGw6bm9uZTtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6MSIKICAgICBpZD0iZzQzMTUtMCIKICAgICBza2V0Y2g6dHlwZT0iTVNQYWdlIj4KICAgIDxnCiAgICAgICBzdHlsZT0iZmlsbDpub25lO2ZpbGwtcnVsZTpldmVub2RkO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDoxIgogICAgICAgaWQ9Imc0MTQ4IgogICAgICAgdHJhbnNmb3JtPSJtYXRyaXgoMS4wOTkwNzA3LDAsMCwxLjE0NTMyMTUsLTEuMDg4NTc3OSwyLjYwMDQ5NDIpIj4KICAgICAgPGNpcmNsZQogICAgICAgICBzdHlsZT0iZmlsbDpub25lO2ZpbGwtb3BhY2l0eTowLjk5MjE1Njg2O2ZpbGwtcnVsZTpldmVub2RkO3N0cm9rZTojMDA1YmRiO3N0cm9rZS13aWR0aDoxLjM1MTk2OTI0O3N0cm9rZS1saW5lY2FwOnJvdW5kO3N0cm9rZS1saW5lam9pbjpyb3VuZDtzdHJva2UtbWl0ZXJsaW1pdDo0O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eTowLjk5MjE1Njg2IgogICAgICAgICBpZD0icGF0aDQ5NDgiCiAgICAgICAgIGN4PSIxMS45MTA2NjQiCiAgICAgICAgIGN5PSIxMi4wMzE3MiIKICAgICAgICAgcj0iNC4yODEyMzQ3IiAvPgogICAgICA8cGF0aAogICAgICAgICBzb2RpcG9kaTpvcGVuPSJ0cnVlIgogICAgICAgICBkPSJtIDEzLjcxMzI4OSwxMi4wMzE3MiBhIDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgLTEuNzkzODE0LDEuODAyNTk5IDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgLTEuODExMzUsLTEuNzg0OTc3IDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgMS43NzYxMDYsLTEuODIwMDQ5IDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgMS44Mjg3MTMsMS43NjcxODUiCiAgICAgICAgIHNvZGlwb2RpOmVuZD0iNi4yNjM2MzM1IgogICAgICAgICBzb2RpcG9kaTpzdGFydD0iMCIKICAgICAgICAgc29kaXBvZGk6cnk9IjEuODAyNjIwNiIKICAgICAgICAgc29kaXBvZGk6cng9IjEuODAyNjI1MiIKICAgICAgICAgc29kaXBvZGk6Y3k9IjEyLjAzMTcyIgogICAgICAgICBzb2RpcG9kaTpjeD0iMTEuOTEwNjY0IgogICAgICAgICBzb2RpcG9kaTp0eXBlPSJhcmMiCiAgICAgICAgIGlkPSJwYXRoNDk1MCIKICAgICAgICAgc3R5bGU9ImZpbGw6IzAwNWJkYjtmaWxsLW9wYWNpdHk6MC45OTIxNTY4NjtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6MS45OTk5OTk3NjtzdHJva2UtbGluZWNhcDpyb3VuZDtzdHJva2UtbGluZWpvaW46cm91bmQ7c3Ryb2tlLW1pdGVybGltaXQ6NDtzdHJva2UtZGFzaGFycmF5Om5vbmU7c3Ryb2tlLW9wYWNpdHk6MC45OTIxNTY4NiIgLz4KICAgIDwvZz4KICAgIDxnCiAgICAgICBzdHlsZT0iZmlsbDojYmQwNDA0O2ZpbGwtb3BhY2l0eToxIgogICAgICAgaWQ9Imc0MzIzLTAiCiAgICAgICBza2V0Y2g6dHlwZT0iTVNMYXllckdyb3VwIgogICAgICAgdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsMS4wMzIyOTM0LDQuMzEyNTUyOGUtOCwtMC4xMzYwMTIxNCkiPgogICAgICA8cGF0aAogICAgICAgICBpbmtzY2FwZTpjb25uZWN0b3ItY3VydmF0dXJlPSIwIgogICAgICAgICBkPSJNIDE1LjI0NDA2Nyw5IDE3Ljk0NTcyMSw0IEggNi4wNTg0NDU4IGwgMi43MDE2NTM0LDUgeiBtIC00LjIzMjU5LDEgaCAxLjk4MTIxMyB2IDkgaCAtMS45ODEyMTMgeiIKICAgICAgICAgaWQ9InBhdGg0MzI1LTYiCiAgICAgICAgIHNrZXRjaDp0eXBlPSJNU1NoYXBlR3JvdXAiCiAgICAgICAgIHN0eWxlPSJmaWxsOiNiZDA0MDQ7ZmlsbC1vcGFjaXR5OjEiIC8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4K" alt=""></button>
+    <!-- row 3: power + XY -->
+    <button class="opx-btn" onclick="toggleMachinePower()" style="grid-column: 1; grid-row: 3;" title="启停机器 / 连接主板串口"><img class="lg" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCFET0NUWVBFIHN2ZyBQVUJMSUMgIi0vL1czQy8vRFREIFNWRyAxLjEvL0VOIiAiaHR0cDovL3d3dy53My5vcmcvR3JhcGhpY3MvU1ZHLzEuMS9EVEQvc3ZnMTEuZHRkIj4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCwgMCwgNjQsIDY0Ij4KICA8ZyBpZD0iTGF5ZXJfMSI+CiAgICA8cGF0aCBkPSJNMzcuNjg3LDcuODcgQzUxLjAyNywxMC40NDEgNTguOTYzLDIxLjY2NSA1OS42MjUsMzQuNzY5IEM1OS42MjUsNTAuMDI1IDQ3LjI1Nyw2Mi4zOTQgMzIsNjIuMzk0IEMxNi43NDMsNjIuMzk0IDQuMzc1LDUwLjAyNSA0LjM3NSwzNC43NjkgQzQuNjMsMjIuNTIgMTIuODk1LDEwLjYwNiAyNS4zMTIsOC4wNzQgTDI1LjMxMiwxNi4zODYgQzE3LjMzNCwxOS4zMTYgMTIuNzk1LDI2LjQ1MyAxMi4zNzUsMzQuNzY5IEMxMi4zNzUsNDUuNjA3IDIxLjE2MSw1NC4zOTQgMzIsNTQuMzk0IEM0My4xLDU0LjIxMyA1MS4wNzksNDUuNTc5IDUxLjYyNSwzNC43NjkgQzUxLjQ5NywyNy42MTEgNDcuNzEyLDIwLjk1NCA0MS4zNTQsMTcuNTEyIEM0MC4xODIsMTcuMDE3IDM5LjAwOSwxNi41MjEgMzcuODM2LDE2LjAyNiBDMzcuNzg2LDE2LjAxNiAzNy43MzcsMTYuMDA2IDM3LjY4NywxNS45OTYgTDM3LjY4Nyw3Ljg3IHoiIGZpbGw9IiM1N0FFMDAiLz4KICAgIDxwYXRoIGQ9Ik0zNiwxLjYwNiBMMzYsMzYuMTA2IEwyOCwzNi4xMDYgTDI4LDEuNjA2IEwzNiwxLjYwNiB6IiBmaWxsPSIjNTdBRTAwIi8+CiAgPC9nPgo8L3N2Zz4K" alt=""></button>
+    <span></span>
+    <button class="opx-btn" onclick="jogJn('X', -1)" style="grid-column: 3; grid-row: 3;" title="X−"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiBoZWlnaHQ9IjE4IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0wIDBoMjR2MjRIMHoiIGZpbGw9Im5vbmUiLz4KICAgIDxwYXRoIGQ9Ik0yMCAxMUg3LjgzbDUuNTktNS41OUwxMiA0bC04IDggOCA4IDEuNDEtMS40MUw3LjgzIDEzSDIwdi0yeiIvPgo8L3N2Zz4=" alt=""></button>
+    <button class="opx-btn" onclick="sendGcode('G28 X Y')" style="grid-column: 4; grid-row: 3;" title="X/Y 归位 (Park)"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCFET0NUWVBFIHN2ZyBQVUJMSUMgIi0vL1czQy8vRFREIFNWRyAxLjEvL0VOIiAiaHR0cDovL3d3dy53My5vcmcvR3JhcGhpY3MvU1ZHLzEuMS9EVEQvc3ZnMTEuZHRkIj4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjAiIHk9IjAiIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwLCAwLCAxMjgsIDEyOCI+CiAgPGcgaWQ9IkxheWVyXzEiPgogICAgPHBhdGggZD0iTTIzLjUyMSwxMS41MTIgTDY4LjQ1MSwxMS41MTIgQzgxLjgxLDExLjUxMiA5Mi4wNTIsMTQuNDg4IDk5LjE3NywyMC40NDEgQzEwNi4zNDksMjYuMzQ4IDEwOS45MzUsMzQuNzg1IDEwOS45MzUsNDUuNzU0IEMxMDkuOTM1LDU2Ljc3IDEwNi4zNDksNjUuMjU0IDk5LjE3Nyw3MS4yMDcgQzkyLjA1Miw3Ny4xMTMgODEuODEsODAuMDY2IDY4LjQ1MSw4MC4wNjYgTDUwLjU5MSw4MC4wNjYgTDUwLjU5MSwxMTYuNDg4IEwyMy41MjEsMTE2LjQ4OCBMMjMuNTIxLDExLjUxMiBNNTAuNTkxLDMxLjEyOSBMNTAuNTkxLDYwLjQ0OSBMNjUuNTY4LDYwLjQ0OSBDNzAuODE4LDYwLjQ0OSA3NC44NzIsNTkuMTg0IDc3LjczMiw1Ni42NTIgQzgwLjU5MSw1NC4wNzQgODIuMDIxLDUwLjQ0MSA4Mi4wMjEsNDUuNzU0IEM4Mi4wMjEsNDEuMDY2IDgwLjU5MSwzNy40NTcgNzcuNzMyLDM0LjkyNiBDNzQuODcyLDMyLjM5NSA3MC44MTgsMzEuMTI5IDY1LjU2OCwzMS4xMjkgTDUwLjU5MSwzMS4xMjkiIGZpbGw9IiMwMDAwMDAiIGlkPSJ0ZXh0MTg3MSIvPgogIDwvZz4KPC9zdmc+Cg==" alt=""></button>
+    <button class="opx-btn" onclick="jogJn('X', 1)" style="grid-column: 5; grid-row: 3;" title="X+"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiBoZWlnaHQ9IjE4IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0wIDBoMjR2MjRIMHoiIGZpbGw9Im5vbmUiLz4KICAgIDxwYXRoIGQ9Ik0xMiA0bC0xLjQxIDEuNDFMMTYuMTcgMTFINHYyaDEyLjE3bC01LjU4IDUuNTlMMTIgMjBsOC04eiIvPgo8L3N2Zz4=" alt=""></button>
+    <button class="opx-btn" onclick="sendGcode('G28 Z')" style="grid-column: 6; grid-row: 3;" title="Z 归位 (Park)"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCFET0NUWVBFIHN2ZyBQVUJMSUMgIi0vL1czQy8vRFREIFNWRyAxLjEvL0VOIiAiaHR0cDovL3d3dy53My5vcmcvR3JhcGhpY3MvU1ZHLzEuMS9EVEQvc3ZnMTEuZHRkIj4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjAiIHk9IjAiIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwLCAwLCAxMjgsIDEyOCI+CiAgPGcgaWQ9IkxheWVyXzEiPgogICAgPHBhdGggZD0iTTIzLjUyMSwxMS41MTIgTDY4LjQ1MSwxMS41MTIgQzgxLjgxLDExLjUxMiA5Mi4wNTIsMTQuNDg4IDk5LjE3NywyMC40NDEgQzEwNi4zNDksMjYuMzQ4IDEwOS45MzUsMzQuNzg1IDEwOS45MzUsNDUuNzU0IEMxMDkuOTM1LDU2Ljc3IDEwNi4zNDksNjUuMjU0IDk5LjE3Nyw3MS4yMDcgQzkyLjA1Miw3Ny4xMTMgODEuODEsODAuMDY2IDY4LjQ1MSw4MC4wNjYgTDUwLjU5MSw4MC4wNjYgTDUwLjU5MSwxMTYuNDg4IEwyMy41MjEsMTE2LjQ4OCBMMjMuNTIxLDExLjUxMiBNNTAuNTkxLDMxLjEyOSBMNTAuNTkxLDYwLjQ0OSBMNjUuNTY4LDYwLjQ0OSBDNzAuODE4LDYwLjQ0OSA3NC44NzIsNTkuMTg0IDc3LjczMiw1Ni42NTIgQzgwLjU5MSw1NC4wNzQgODIuMDIxLDUwLjQ0MSA4Mi4wMjEsNDUuNzU0IEM4Mi4wMjEsNDEuMDY2IDgwLjU5MSwzNy40NTcgNzcuNzMyLDM0LjkyNiBDNzQuODcyLDMyLjM5NSA3MC44MTgsMzEuMTI5IDY1LjU2OCwzMS4xMjkgTDUwLjU5MSwzMS4xMjkiIGZpbGw9IiMwMDAwMDAiIGlkPSJ0ZXh0MTg3MSIvPgogIDwvZz4KPC9zdmc+Cg==" alt=""></button>
+    <span></span><span></span><span></span><span></span>
+    <!-- row 4: down arrows -->
+    <span></span><span></span><span></span>
+    <button class="opx-btn" onclick="jogJn('Y', -1)" style="grid-column: 4; grid-row: 4;" title="Y−"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiBoZWlnaHQ9IjE4IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0wIDBoMjR2MjRIMFYweiIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTIwIDEybC0xLjQxLTEuNDFMMTMgMTYuMTdWNGgtMnYxMi4xN2wtNS41OC01LjU5TDQgMTJsOCA4IDgtOHoiIGZpbGw9IiMwMTAxMDEiLz4KPC9zdmc+" alt=""></button>
+    <span></span>
+    <button class="opx-btn" onclick="jogJn('Z', -1)" style="grid-column: 6; grid-row: 4;" title="Z−"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDAwMDAwIiBoZWlnaHQ9IjE4IiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0wIDBoMjR2MjRIMFYweiIgZmlsbD0ibm9uZSIvPgogICAgPHBhdGggZD0iTTIwIDEybC0xLjQxLTEuNDFMMTMgMTYuMTdWNGgtMnYxMi4xN2wtNS41OC01LjU5TDQgMTJsOCA4IDgtOHoiIGZpbGw9IiMwMTAxMDEiLz4KPC9zdmc+" alt=""></button>
+    <span></span><span></span><span></span>
+    <button class="opx-btn" onclick="logSerial('定位相机至吸嘴中心（离线预览）')" style="grid-column: 10; grid-row: 4;" title="定位相机"><img class="lg" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjxzdmcKICAgeG1sbnM6c2tldGNoPSJodHRwOi8vd3d3LmJvaGVtaWFuY29kaW5nLmNvbS9za2V0Y2gvbnMiCiAgIHhtbG5zOmRjPSJodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLyIKICAgeG1sbnM6Y2M9Imh0dHA6Ly9jcmVhdGl2ZWNvbW1vbnMub3JnL25zIyIKICAgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIgogICB4bWxuczpzdmc9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgIHhtbG5zOnNvZGlwb2RpPSJodHRwOi8vc29kaXBvZGkuc291cmNlZm9yZ2UubmV0L0RURC9zb2RpcG9kaS0wLmR0ZCIKICAgeG1sbnM6aW5rc2NhcGU9Imh0dHA6Ly93d3cuaW5rc2NhcGUub3JnL25hbWVzcGFjZXMvaW5rc2NhcGUiCiAgIHdpZHRoPSIyNHB4IgogICBoZWlnaHQ9IjI0cHgiCiAgIHZpZXdCb3g9IjAgMCAyNCAyNCIKICAgdmVyc2lvbj0iMS4xIgogICBpZD0ic3ZnMiIKICAgaW5rc2NhcGU6dmVyc2lvbj0iMC45MSByMTM3MjUiCiAgIHNvZGlwb2RpOmRvY25hbWU9InBvc2l0aW9uLWNhbWVyYS5zdmciPgogIDxtZXRhZGF0YQogICAgIGlkPSJtZXRhZGF0YTE1Ij4KICAgIDxyZGY6UkRGPgogICAgICA8Y2M6V29yawogICAgICAgICByZGY6YWJvdXQ9IiI+CiAgICAgICAgPGRjOmZvcm1hdD5pbWFnZS9zdmcreG1sPC9kYzpmb3JtYXQ+CiAgICAgICAgPGRjOnR5cGUKICAgICAgICAgICByZGY6cmVzb3VyY2U9Imh0dHA6Ly9wdXJsLm9yZy9kYy9kY21pdHlwZS9TdGlsbEltYWdlIiAvPgogICAgICAgIDxkYzp0aXRsZT5wb3NpdGlvbi1ub3p6bGU8L2RjOnRpdGxlPgogICAgICA8L2NjOldvcms+CiAgICA8L3JkZjpSREY+CiAgPC9tZXRhZGF0YT4KICA8c29kaXBvZGk6bmFtZWR2aWV3CiAgICAgcGFnZWNvbG9yPSIjZmZmZmZmIgogICAgIGJvcmRlcmNvbG9yPSIjNjY2NjY2IgogICAgIGJvcmRlcm9wYWNpdHk9IjEiCiAgICAgb2JqZWN0dG9sZXJhbmNlPSIxMCIKICAgICBncmlkdG9sZXJhbmNlPSIxMCIKICAgICBndWlkZXRvbGVyYW5jZT0iMTAiCiAgICAgaW5rc2NhcGU6cGFnZW9wYWNpdHk9IjAiCiAgICAgaW5rc2NhcGU6cGFnZXNoYWRvdz0iMiIKICAgICBpbmtzY2FwZTp3aW5kb3ctd2lkdGg9IjE5MjAiCiAgICAgaW5rc2NhcGU6d2luZG93LWhlaWdodD0iMTA1MSIKICAgICBpZD0ibmFtZWR2aWV3MTMiCiAgICAgc2hvd2dyaWQ9ImZhbHNlIgogICAgIGlua3NjYXBlOnpvb209IjQ1LjI1NDgzNCIKICAgICBpbmtzY2FwZTpjeD0iMTQuOTU0NjEyIgogICAgIGlua3NjYXBlOmN5PSIxMS41NTIzNzkiCiAgICAgaW5rc2NhcGU6d2luZG93LXg9IjAiCiAgICAgaW5rc2NhcGU6d2luZG93LXk9IjQyMCIKICAgICBpbmtzY2FwZTp3aW5kb3ctbWF4aW1pemVkPSIxIgogICAgIGlua3NjYXBlOmN1cnJlbnQtbGF5ZXI9Imc0OTQyIgogICAgIHNob3dndWlkZXM9InRydWUiCiAgICAgaW5rc2NhcGU6Z3VpZGUtYmJveD0idHJ1ZSIKICAgICBpbmtzY2FwZTpzbmFwLW1pZHBvaW50cz0idHJ1ZSIKICAgICBpbmtzY2FwZTpzbmFwLXNtb290aC1ub2Rlcz0idHJ1ZSIKICAgICBpbmtzY2FwZTpvYmplY3Qtbm9kZXM9InRydWUiCiAgICAgaW5rc2NhcGU6c25hcC1pbnRlcnNlY3Rpb24tcGF0aHM9InRydWUiCiAgICAgaW5rc2NhcGU6b2JqZWN0LXBhdGhzPSJ0cnVlIgogICAgIGlua3NjYXBlOnNuYXAtdGV4dC1iYXNlbGluZT0idHJ1ZSIKICAgICBpbmtzY2FwZTpzbmFwLXBhZ2U9InRydWUiCiAgICAgaW5rc2NhcGU6c25hcC1jZW50ZXI9InRydWUiCiAgICAgaW5rc2NhcGU6c25hcC1vYmplY3QtbWlkcG9pbnRzPSJ0cnVlIgogICAgIGlua3NjYXBlOnNuYXAtYmJveD0idHJ1ZSIKICAgICBzaG93Ym9yZGVyPSJmYWxzZSI+CiAgICA8c29kaXBvZGk6Z3VpZGUKICAgICAgIHBvc2l0aW9uPSIxMiwxMS45NTY1MjIiCiAgICAgICBvcmllbnRhdGlvbj0iMSwwIgogICAgICAgaWQ9Imd1aWRlNDc0MSIKICAgICAgIGlua3NjYXBlOmxhYmVsPSIiCiAgICAgICBpbmtzY2FwZTpjb2xvcj0icmdiKDAsMCwyNTUpIiAvPgogICAgPHNvZGlwb2RpOmd1aWRlCiAgICAgICBwb3NpdGlvbj0iMTcuMjgyNjA5LDEyIgogICAgICAgb3JpZW50YXRpb249IjAsMSIKICAgICAgIGlkPSJndWlkZTQ3NDMiCiAgICAgICBpbmtzY2FwZTpsYWJlbD0iIgogICAgICAgaW5rc2NhcGU6Y29sb3I9InJnYigwLDAsMjU1KSIgLz4KICA8L3NvZGlwb2RpOm5hbWVkdmlldz4KICA8IS0tIEdlbmVyYXRvcjogU2tldGNoIDMuMi4yICg5OTgzKSAtIGh0dHA6Ly93d3cuYm9oZW1pYW5jb2RpbmcuY29tL3NrZXRjaCAtLT4KICA8dGl0bGUKICAgICBpZD0idGl0bGU0Ij5wb3NpdGlvbi1ub3p6bGU8L3RpdGxlPgogIDxnCiAgICAgc2tldGNoOnR5cGU9Ik1TUGFnZSIKICAgICBpZD0iZzQ5NDIiCiAgICAgc3R5bGU9ImZpbGw6bm9uZTtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6MSIKICAgICB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMC4xMzQ5ODc5MSwwLjEzNDk4NzkxKSI+CiAgICA8cGF0aAogICAgICAgaW5rc2NhcGU6Y29ubmVjdG9yLWN1cnZhdHVyZT0iMCIKICAgICAgIGQ9Im0gNS4xMzQ5ODc4LDE0Ljg2NTAxMiAtMiwwIDAsNCBjIDAsMS4xIDAuOSwyIDIsMiBsIDQsMCAwLC0yIC00LDAgMCwtNCB6IG0gMCwtOS45OTk5OTk5IDQsMCAwLC0yIC00LDAgYyAtMS4xLDAgLTIsMC45IC0yLDIgbCAwLDQgMiwwIDAsLTQgeiBtIDE0LjAwMDAwMDIsLTIgLTQsMCAwLDIgNCwwIDAsNCAyLDAgMCwtNCBjIDAsLTEuMSAtMC45LC0yIC0yLC0yIGwgMCwwIHogbSAwLDE1Ljk5OTk5OTkgLTQsMCAwLDIgNCwwIGMgMS4xLDAgMiwtMC45IDIsLTIgbCAwLC00IC0yLDAgMCw0IHoiCiAgICAgICBpZD0icGF0aDQ5NDYiCiAgICAgICBza2V0Y2g6dHlwZT0iTVNTaGFwZUdyb3VwIgogICAgICAgc29kaXBvZGk6bm9kZXR5cGVzPSJjY3NzY2NjY2NjY2Nzc2NjY2NjY2NjY2NzY2NjY2Njc3NjY2NjIgogICAgICAgc3R5bGU9ImZpbGw6I2JkMDQwNDtmaWxsLW9wYWNpdHk6MSIgLz4KICAgIDxnCiAgICAgICBzdHlsZT0iZmlsbDpub25lO2ZpbGwtcnVsZTpldmVub2RkO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDoxIgogICAgICAgaWQ9Imc0MTQ4IgogICAgICAgdHJhbnNmb3JtPSJtYXRyaXgoMS4xMDk0OTMsMCwwLDEuMTA5NDkyMiwtMS4wNzk4MSwtMS40ODQwODc2KSI+CiAgICAgIDxlbGxpcHNlCiAgICAgICAgIHN0eWxlPSJmaWxsOm5vbmU7ZmlsbC1vcGFjaXR5OjAuOTkyMTU2ODY7ZmlsbC1ydWxlOmV2ZW5vZGQ7c3Ryb2tlOiMwMDViZGI7c3Ryb2tlLXdpZHRoOjEuMzUxOTY5MjQ7c3Ryb2tlLWxpbmVjYXA6cm91bmQ7c3Ryb2tlLWxpbmVqb2luOnJvdW5kO3N0cm9rZS1taXRlcmxpbWl0OjQ7c3Ryb2tlLWRhc2hhcnJheTpub25lO3N0cm9rZS1vcGFjaXR5OjAuOTkyMTU2ODYiCiAgICAgICAgIGlkPSJwYXRoNDk0OCIKICAgICAgICAgY3g9IjExLjkxMDY2NCIKICAgICAgICAgY3k9IjEyLjAzMTcyIgogICAgICAgICByeD0iNC4yODEyMzQ3IgogICAgICAgICByeT0iNC4yODEyMzgxIiAvPgogICAgICA8cGF0aAogICAgICAgICBzb2RpcG9kaTpvcGVuPSJ0cnVlIgogICAgICAgICBkPSJtIDEzLjcxMzI4OSwxMi4wMzE3MiBhIDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgLTEuNzkzODE0LDEuODAyNTk5IDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgLTEuODExMzUsLTEuNzg0OTc3IDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgMS43NzYxMDYsLTEuODIwMDQ5IDEuODAyNjI1MiwxLjgwMjYyMDYgMCAwIDEgMS44Mjg3MTMsMS43NjcxODUiCiAgICAgICAgIHNvZGlwb2RpOmVuZD0iNi4yNjM2MzM1IgogICAgICAgICBzb2RpcG9kaTpzdGFydD0iMCIKICAgICAgICAgc29kaXBvZGk6cnk9IjEuODAyNjIwNiIKICAgICAgICAgc29kaXBvZGk6cng9IjEuODAyNjI1MiIKICAgICAgICAgc29kaXBvZGk6Y3k9IjEyLjAzMTcyIgogICAgICAgICBzb2RpcG9kaTpjeD0iMTEuOTEwNjY0IgogICAgICAgICBzb2RpcG9kaTp0eXBlPSJhcmMiCiAgICAgICAgIGlkPSJwYXRoNDk1MCIKICAgICAgICAgc3R5bGU9ImZpbGw6IzAwNWJkYjtmaWxsLW9wYWNpdHk6MC45OTIxNTY4NjtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6MS45OTk5OTk3NjtzdHJva2UtbGluZWNhcDpyb3VuZDtzdHJva2UtbGluZWpvaW46cm91bmQ7c3Ryb2tlLW1pdGVybGltaXQ6NDtzdHJva2UtZGFzaGFycmF5Om5vbmU7c3Ryb2tlLW9wYWNpdHk6MC45OTIxNTY4NiIgLz4KICAgIDwvZz4KICA8L2c+CiAgPGRlc2MKICAgICBpZD0iZGVzYzYiPkNyZWF0ZWQgd2l0aCBTa2V0Y2guPC9kZXNjPgogIDxkZWZzCiAgICAgaWQ9ImRlZnM4IiAvPgo8L3N2Zz4K" alt=""></button>
+    <!-- row 5: rotation -->
+    <span style="grid-column: 1; grid-row: 5;"></span>
+    <span class="opx-lbl-big" style="grid-column: 2; grid-row: 5;">C</span>
+    <button class="opx-btn" onclick="jogJn('A', -1)" style="grid-column: 3; grid-row: 5;" title="C− (逆时针)"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCFET0NUWVBFIHN2ZyBQVUJMSUMgIi0vL1czQy8vRFREIFNWRyAxLjEvL0VOIiAiaHR0cDovL3d3dy53My5vcmcvR3JhcGhpY3MvU1ZHLzEuMS9EVEQvc3ZnMTEuZHRkIj4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjAiIHk9IjAiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCwgMCwgMTgsIDE4Ij4KICA8ZyBpZD0iTGF5ZXJfMSI+CiAgICA8cGF0aCBkPSJNOS4yMjcsNC4wOTUgQzEwLjc2NSw0LjA3OCAxMi4zMDQsNC42MzkgMTMuNDg5LDUuNzk4IEMxNS44Niw4LjExNSAxNS44OTcsMTEuOTA3IDEzLjU3OSwxNC4yNzcgQzExLjI2MiwxNi42NDcgNy40NywxNi42OTUgNS4xLDE0LjM3OCBDMy4xLDEyLjQyMiAyLjc2OSw5LjQyNCA0LjEwMSw3LjEwNyBMNS4yMTYsOC4xOTggQzQuNDM0LDkuODc3IDQuNzQ5LDExLjkzNyA2LjE0OSwxMy4zMDUgQzcuOTI0LDE1LjA0MSAxMC43NzcsMTUuMDA5IDEyLjUxMiwxMy4yMzQgQzE0LjI0OCwxMS40NTkgMTQuMjE2LDguNjA2IDEyLjQ0MSw2Ljg3IEMxMS41NTEsNiAxMC4zOTUsNS41OTQgOS4yNDQsNS42MTIgTDkuMjgzLDkuMDI3IEw1LjUyOSw1LjM1NyBMOS4xOTksMS42MDMgTDkuMjI3LDQuMDk1IHoiIGZpbGw9IiMwMDAwMDAiLz4KICA8L2c+Cjwvc3ZnPgo=" alt=""></button>
+    <button class="opx-btn" onclick="sendGcode('G28 A')" style="grid-column: 4; grid-row: 5;" title="C 归位 (Park)"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCFET0NUWVBFIHN2ZyBQVUJMSUMgIi0vL1czQy8vRFREIFNWRyAxLjEvL0VOIiAiaHR0cDovL3d3dy53My5vcmcvR3JhcGhpY3MvU1ZHLzEuMS9EVEQvc3ZnMTEuZHRkIj4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjAiIHk9IjAiIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwLCAwLCAxMjgsIDEyOCI+CiAgPGcgaWQ9IkxheWVyXzEiPgogICAgPHBhdGggZD0iTTIzLjUyMSwxMS41MTIgTDY4LjQ1MSwxMS41MTIgQzgxLjgxLDExLjUxMiA5Mi4wNTIsMTQuNDg4IDk5LjE3NywyMC40NDEgQzEwNi4zNDksMjYuMzQ4IDEwOS45MzUsMzQuNzg1IDEwOS45MzUsNDUuNzU0IEMxMDkuOTM1LDU2Ljc3IDEwNi4zNDksNjUuMjU0IDk5LjE3Nyw3MS4yMDcgQzkyLjA1Miw3Ny4xMTMgODEuODEsODAuMDY2IDY4LjQ1MSw4MC4wNjYgTDUwLjU5MSw4MC4wNjYgTDUwLjU5MSwxMTYuNDg4IEwyMy41MjEsMTE2LjQ4OCBMMjMuNTIxLDExLjUxMiBNNTAuNTkxLDMxLjEyOSBMNTAuNTkxLDYwLjQ0OSBMNjUuNTY4LDYwLjQ0OSBDNzAuODE4LDYwLjQ0OSA3NC44NzIsNTkuMTg0IDc3LjczMiw1Ni42NTIgQzgwLjU5MSw1NC4wNzQgODIuMDIxLDUwLjQ0MSA4Mi4wMjEsNDUuNzU0IEM4Mi4wMjEsNDEuMDY2IDgwLjU5MSwzNy40NTcgNzcuNzMyLDM0LjkyNiBDNzQuODcyLDMyLjM5NSA3MC44MTgsMzEuMTI5IDY1LjU2OCwzMS4xMjkgTDUwLjU5MSwzMS4xMjkiIGZpbGw9IiMwMDAwMDAiIGlkPSJ0ZXh0MTg3MSIvPgogIDwvZz4KPC9zdmc+Cg==" alt=""></button>
+    <button class="opx-btn" onclick="jogJn('A', 1)" style="grid-column: 5; grid-row: 5;" title="C+ (顺时针)"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCFET0NUWVBFIHN2ZyBQVUJMSUMgIi0vL1czQy8vRFREIFNWRyAxLjEvL0VOIiAiaHR0cDovL3d3dy53My5vcmcvR3JhcGhpY3MvU1ZHLzEuMS9EVEQvc3ZnMTEuZHRkIj4KPHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjAiIHk9IjAiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCwgMCwgMTgsIDE4Ij4KICA8ZyBpZD0iTGF5ZXJfMSI+CiAgICA8cGF0aCBkPSJNOC43NzMsNC4wOTUgQzcuMjM1LDQuMDc4IDUuNjk2LDQuNjM5IDQuNTExLDUuNzk4IEMyLjE0LDguMTE1IDIuMTAzLDExLjkwNyA0LjQyMSwxNC4yNzcgQzYuNzM4LDE2LjY0NyAxMC41MywxNi42OTUgMTIuOSwxNC4zNzggQzE0LjksMTIuNDIyIDE1LjIzMSw5LjQyNCAxMy44OTksNy4xMDcgTDEyLjc4NCw4LjE5OCBDMTMuNTY2LDkuODc3IDEzLjI1MSwxMS45MzcgMTEuODUxLDEzLjMwNSBDMTAuMDc2LDE1LjA0MSA3LjIyMywxNS4wMDkgNS40ODgsMTMuMjM0IEMzLjc1MiwxMS40NTkgMy43ODQsOC42MDYgNS41NTksNi44NyBDNi40NDksNiA3LjYwNSw1LjU5NCA4Ljc1Niw1LjYxMiBMOC43MTcsOS4wMjcgTDEyLjQ3MSw1LjM1NyBMOC44MDEsMS42MDMgTDguNzczLDQuMDk1IHoiIGZpbGw9IiMwMDAwMDAiLz4KICA8L2c+Cjwvc3ZnPgo=" alt=""></button>
+  </div>
+</div>
+<div class="opx-subtabpane" id="opxpane_special">
+  <button class="opx-spbtn" onclick="sendGcode('G53 G0 Z5')">安全Z</button>
+  <button class="opx-spbtn" onclick="logSerial('丢弃（离线预览：吸嘴真空阀释放元件）')">丢弃</button>
+  <button class="opx-spbtn" onclick="logSerial('回收（离线预览）')">回收</button>
+</div>
+<div class="opx-subtabpane" id="opxpane_actuator">
+  <div class="opx-actrow">
+    <span class="opx-actname">机头1真空阀 (M804/805)</span>
+    <button class="opx-spbtn" id="aq_vac1_on" onclick="toggleIO('vac1', true, 'M804')">开</button>
+    <button class="opx-spbtn" id="aq_vac1_off" onclick="toggleIO('vac1', false, 'M805')">关</button>
+  </div>
+  <div class="opx-actrow">
+    <span class="opx-actname">机头2真空阀 (M806/807)</span>
+    <button class="opx-spbtn" id="aq_vac2_on" onclick="toggleIO('vac2', true, 'M806')">开</button>
+    <button class="opx-spbtn" id="aq_vac2_off" onclick="toggleIO('vac2', false, 'M807')">关</button>
+  </div>
+  <div class="opx-actrow">
+    <span class="opx-actname">顶部补光灯 (M800/801)</span>
+    <button class="opx-spbtn" id="aq_top_on" onclick="toggleIO('top', true, 'M800')">开</button>
+    <button class="opx-spbtn" id="aq_top_off" onclick="toggleIO('top', false, 'M801')">关</button>
+  </div>
+  <div class="opx-actrow">
+    <span class="opx-actname">底部补光灯 (M802/803)</span>
+    <button class="opx-spbtn" id="aq_bot_on" onclick="toggleIO('bot', true, 'M802 S200')">开</button>
+    <button class="opx-spbtn" id="aq_bot_off" onclick="toggleIO('bot', false, 'M803')">关</button>
+  </div>
+</div>
+<div class="opx-subtabpane" id="opxpane_safety">
+  <label class="opx-safety"><input type="checkbox" checked> 板保护（移动时自动提升 Z 到安全高度）</label>
+</div>
+    </div>
+  </div>
+
+  <div style="height: 8px;"></div>
+</div>
+  <div class="opx-resizer" id="opxResizer" title="拖动右边缘调节宽度"></div>
+</div>
+
+<div class="container">
+  <div>
+    <div class="cfg-layout">
+      <aside class="cfg-nav" id="cfgNav">
+        <button class="cfg-nav-item active" data-step="1" onclick="switchStep(1)">添加机架</button>
+        <button class="cfg-nav-item" data-step="2" onclick="switchStep(2)">添加主板</button>
+      </aside>
+      <div class="cfg-stage">
+    <div class="acc-card open" id="step1">
+      <button class="acc-head" onclick="toggleAcc(1)">添加机架 <span class="acc-arrow">▾</span></button>
+      <div class="acc-body">
+        <div class="form-group">
+          <label>机架结构</label>
+          <select id="kinematics" onchange="renderAll()">
+            <option value="cartesian" selected>Cartesian 笛卡尔直角</option>
+            <option value="corexy">CoreXY 交叉同步带</option>
+          </select>
+        </div>
+
+        <div class="axis-card">
+          <div class="axis-header">
+            <span class="axis-name">X 轴 (Alpha) 运动参数</span>
+            <span class="calc-result" id="res_x_steps">80.0000 steps/mm</span>
+          </div>
+          <div class="axis-params">
+            <div class="form-group">
+              <label>步进角</label>
+              <select id="x_angle" onchange="renderAll()">
+                <option value="1.8" selected>1.8° (200步)</option>
+                <option value="0.9">0.9° (400步)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>驱动细分</label>
+              <select id="x_micro" onchange="renderAll()">
+                <option value="16" selected>16 细分</option>
+                <option value="32">32 细分</option>
+                <option value="8">8 细分</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>同步带齿距(mm)</label>
+              <input type="number" id="x_pitch" value="2" step="0.5" oninput="renderAll()" />
+            </div>
+            <div class="form-group">
+              <label>同步轮齿数</label>
+              <input type="number" id="x_teeth" value="20" oninput="renderAll()" />
+            </div>
+          </div>
+        </div>
+
+        <div class="axis-card">
+          <div class="axis-header">
+            <span class="axis-name">Y 轴 (Beta) 运动参数</span>
+            <span class="calc-result" id="res_y_steps">80.0000 steps/mm</span>
+          </div>
+          <div class="axis-params">
+            <div class="form-group">
+              <label>步进角</label>
+              <select id="y_angle" onchange="renderAll()">
+                <option value="1.8" selected>1.8° (200步)</option>
+                <option value="0.9">0.9° (400步)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>驱动细分</label>
+              <select id="y_micro" onchange="renderAll()">
+                <option value="16" selected>16 细分</option>
+                <option value="32">32 细分</option>
+                <option value="8">8 细分</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>同步带齿距(mm)</label>
+              <input type="number" id="y_pitch" value="2" step="0.5" oninput="renderAll()" />
+            </div>
+            <div class="form-group">
+              <label>同步轮齿数</label>
+              <input type="number" id="y_teeth" value="20" oninput="renderAll()" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>机头数量</label>
+            <select id="headCount" onchange="renderAll()">
+              <option value="2" selected>双机头 (H1 + H2)</option>
+              <option value="1">单机头 (H1)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>机头结构（升降传动）</label>
+            <select id="headStruct" onchange="renderAll()">
+              <option value="belt" selected>同步带机头</option>
+              <option value="rocker">翘板机头</option>
+              <option value="screw">丝杆机头</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>吸嘴数量 / 机头</label>
+            <select id="nozzleCount" onchange="renderAll()">
+              <option value="1" selected>1 吸嘴</option>
+              <option value="2">2 吸嘴</option>
+              <option value="4">4 吸嘴</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="schematic-card rocker-card" id="rockerCard" style="display:none">
+          <div class="schematic-head">
+            <span class="schematic-title">翘板机头侧视图</span>
+            <span class="schematic-meta" id="rockerMeta"></span>
+          </div>
+          <svg class="schematic-svg" id="rockerSchematic" viewBox="0 0 640 320" role="img" aria-label="翘板机头侧视图，标注支点中心到翘板与吸嘴组件接触点的距离 L"></svg>
+          <div class="schematic-legend" id="rockerLegend"></div>
+        </div>
+
+        <div class="axis-card" id="zAxisCard" data-zmode="belt">
+          <div class="axis-header">
+            <span class="axis-name">Z / 吸嘴升降步距</span>
+            <span class="calc-result" id="res_z_steps">80.0000 steps/mm</span>
+          </div>
+          <div class="axis-params">
+            <div class="form-group">
+              <label>步进角</label>
+              <select id="z_angle" onchange="renderAll()">
+                <option value="1.8" selected>1.8° (200步)</option>
+                <option value="0.9">0.9° (400步)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>驱动细分</label>
+              <select id="z_micro" onchange="renderAll()">
+                <option value="16" selected>16 细分</option>
+                <option value="32">32 细分</option>
+              </select>
+            </div>
+            <div class="form-group z-field z-belt">
+              <label>同步带齿距 (mm)</label>
+              <input type="number" id="z_pitch" value="2" step="0.5" oninput="renderAll()" />
+            </div>
+            <div class="form-group z-field z-belt">
+              <label>同步轮齿数</label>
+              <input type="number" id="z_teeth" value="20" oninput="renderAll()" />
+            </div>
+            <div class="form-group z-field z-rocker">
+              <label>支点到接触点 L (mm)</label>
+              <input type="number" id="z_lever" value="20" step="1" oninput="renderAll()" />
+            </div>
+            <div class="form-group z-field z-rocker">
+              <label>工作角 (0°=水平)</label>
+              <input type="number" id="z_ref_angle" value="20" step="1" oninput="renderAll()" />
+            </div>
+            <div class="form-group z-field z-screw">
+              <label>丝杆导程 (mm)</label>
+              <input type="number" id="z_lead" value="4" step="0.5" oninput="renderAll()" />
+            </div>
+          </div>
+          <div class="axis-note" id="zNote"></div>
+        </div>
+
+        <div class="grid-3" id="nozzleMotorConfig"></div>
+        <div class="hint">电机数量跟随上方吸嘴数量自动生成，步进角用于换算旋转轴细分。</div>
+
+        <div class="footer-nav">
+          <span></span>
+          <button class="btn btn-primary" onclick="switchStep(2)">下一步：主板与引脚 →</button>
+        </div>
+      </div>
+    </div><div class="acc-card" id="step2">
+      <button class="acc-head" onclick="toggleAcc(2)">添加主板 <span class="acc-arrow">▾</span></button>
+      <div class="acc-body">
+        <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
+          <div class="form-group" style="flex:0 1 200px; min-width:150px; margin:0;">
+            <label>主板型号</label>
+            <select id="boardType" onchange="selectBoard(this.value)">
+              <option value="smoothie" selected>Smoothieboard v1</option>
+              <option value="mks_sbase">MKS SBase v1.3</option>
+              <option value="skr_v14">BTT SKR v1.4</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:1 1 90px; min-width:80px; margin:0;">
+            <label>主板端口</label>
+            <select id="boardPort">
+              <option value="auto" selected>自动检测</option>
+              <option value="COM3">COM3</option>
+              <option value="COM4">COM4</option>
+              <option value="/dev/ttyACM0">/dev/ttyACM0</option>
+              <option value="/dev/ttyUSB0">/dev/ttyUSB0</option>
+            </select>
+          </div>
+          <div class="form-group" style="flex:0 0 auto; margin:0;">
+            <label>&nbsp;</label>
+            <button class="btn btn-success" id="btnTestComm" onclick="testCommunication()" style="white-space:nowrap;">测试通信</button>
+          </div>
+          <div class="form-group" style="flex:1 1 90px; min-width:80px; margin:0;">
+            <label>通信反馈</label>
+            <div class="comm-feedback" id="commFeedback">未测试</div>
+          </div>
+        </div>
+
+        <div class="btn-group" style="margin-top:10px;">
+          <button class="btn btn-primary" id="btnConnect" onclick="connectSerial()">🔌 连接主板串口</button>
+          <button class="btn btn-outline" onclick="sendGcode('version')">查询状态</button>
+          <button class="btn btn-outline" onclick="sendGcode('M119')">检测限位(M119)</button>
+        </div>
+        <div class="serial-log" id="serialLog" style="margin-top:10px;">[系统就绪] 请点击“连接主板串口”选择冰沙主板对应的 COM 端口（支持 Chrome / Edge 浏览器）...</div>
+
+        <div class="board-config" id="boardConfig"></div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>主电源供电电压</label>
+            <select id="boardVoltage" onchange="renderAll()">
+              <option value="24V" selected>24V 直流供电（推荐）</option>
+              <option value="12V">12V 直流供电</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>串口通信波特率</label>
+            <select id="baudRate" onchange="renderAll()">
+              <option value="115200" selected>115200 (默认)</option>
+              <option value="250000">250000</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>相机配置</label>
+            <select id="camMode" onchange="renderAll()">
+              <option value="both" selected>双相机 (Top + Bottom)</option>
+              <option value="top_only">仅顶部相机</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section-title">电机引脚配置（X / Y / Z / C1 / C2）</div>
+        <div class="motor-pin-table" id="motorPinTable"></div>
+        <div class="hint">C1/C2 是两套吸嘴的同轴旋转电机；Dir 可在第三步一键反转，生成配置时会自动加 !。</div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>X 高限位</label>
+            <select class="io-pin" id="pin_x_endstop" onchange="renderAll()">
+              <option value="1.25" selected>X-MAX (1.25)</option>
+              <option value="1.24">X-MIN (1.24)</option>
+              <option value="1.26">Y-MIN (1.26)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>X 低限位</label>
+            <select class="io-pin" id="pin_x_low" onchange="renderAll()">
+              <option value="1.24" selected>X-MIN (1.24)</option>
+              <option value="1.25">X-MAX (1.25)</option>
+              <option value="1.26">Y-MIN (1.26)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>X 归位方向</label>
+            <select id="xHomeDir" onchange="renderAll()">
+              <option value="home_to_max" selected>高点归位 (Max)</option>
+              <option value="home_to_min">低点归位 (Min)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Y 高限位</label>
+            <select class="io-pin" id="pin_y_endstop" onchange="renderAll()">
+              <option value="1.27" selected>Y-MAX (1.27)</option>
+              <option value="1.26">Y-MIN (1.26)</option>
+              <option value="1.24">X-MIN (1.24)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Y 低限位</label>
+            <select class="io-pin" id="pin_y_low" onchange="renderAll()">
+              <option value="1.26" selected>Y-MIN (1.26)</option>
+              <option value="1.27">Y-MAX (1.27)</option>
+              <option value="1.24">X-MIN (1.24)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Y 归位方向</label>
+            <select id="yHomeDir" onchange="renderAll()">
+              <option value="home_to_min" selected>低点归位 (Min)</option>
+              <option value="home_to_max">高点归位 (Max)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Z 高限位</label>
+            <select class="io-pin" id="pin_z_endstop" onchange="renderAll()">
+              <option value="1.29" selected>Z-MAX (1.29)</option>
+              <option value="1.28">Z-MIN (1.28)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Z 低限位</label>
+            <select class="io-pin" id="pin_z_low" onchange="renderAll()">
+              <option value="1.28" selected>Z-MIN (1.28)</option>
+              <option value="1.29">Z-MAX (1.29)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Z 归位方向</label>
+            <select id="zHomeDir" onchange="renderAll()">
+              <option value="home_to_max" selected>高点归位 (顶部)</option>
+              <option value="home_to_min">低点归位 (Min)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="schematic-card">
+          <div class="schematic-head">
+            <span class="schematic-title">机架与限位平面示意图</span>
+            <span class="schematic-meta" id="schematicMeta"></span>
+          </div>
+          <svg class="schematic-svg" id="machineSchematic" viewBox="0 0 640 340" role="img" aria-label="机架、XY 轴高低点限位与归位方向平面示意图"></svg>
+          <div class="schematic-legend" id="schematicLegend"></div>
+          <div class="hint">X/Y 箭头指向高点、另一端为低点；限位开关应装在归位那一端。</div>
+          <div class="schematic-note" id="schematicNote"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>顶部相机补光灯 (M800/801)</label>
+            <select class="mos-pin" id="pin_top_led" onchange="renderAll()">
+              <option value="2.4" selected>MOS1 (2.4)</option>
+              <option value="2.5">MOS2 (2.5 PWM)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>底部相机补光灯 (M802/803)</label>
+            <select class="mos-pin" id="pin_bot_led" onchange="renderAll()">
+              <option value="2.5" selected>MOS2 (2.5 PWM)</option>
+              <option value="2.4">MOS1 (2.4)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>机头1 真空阀 (M804/805)</label>
+            <select class="mos-pin" id="pin_vac1" onchange="renderAll()">
+              <option value="2.6" selected>MOS3 / 风扇 (2.6)</option>
+              <option value="2.7">MOS4 / 热端 (2.7)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>机头2 真空阀 (M806/807)</label>
+            <select class="mos-pin" id="pin_vac2" onchange="renderAll()">
+              <option value="2.7" selected>MOS4 / 热端 (2.7)</option>
+              <option value="1.23">扩展 MOS5 (1.23)</option>
+              <option value="none">不启用</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>扩展物理按键 1 (G28归零)</label>
+            <select class="io-pin" id="pin_btn1" onchange="renderAll()">
+              <option value="1.24">空闲 X-MIN (1.24)</option>
+              <option value="1.28">空闲 Z-MIN (1.28)</option>
+              <option value="none" selected>不启用</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>扩展物理按键 2 (开关上灯)</label>
+            <select class="io-pin" id="pin_btn2" onchange="renderAll()">
+              <option value="1.28">空闲 Z-MIN (1.28)</option>
+              <option value="1.27">空闲 Y-MAX (1.27)</option>
+              <option value="none" selected>不启用</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="footer-nav">
+          <button class="btn btn-outline" onclick="switchStep(1)">← 上一步</button>
+        </div>
+      </div>
+    </div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+<script>
+  let currentBoard = 'smoothie';
+  let currentConfigTxt = '';
+  let currentMachineXml = '';
+
+  const dirInvert = { x: false, y: false, z: false, a: false, b: false };
+  let serialPort = null;
+  let serialWriter = null;
+
+  function logSerial(msg) {
+    const logEl = document.getElementById('serialLog');
+    const time = new Date().toLocaleTimeString();
+    logEl.innerHTML += `<div>[${time}] ${msg}</div>`;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  async function connectSerial() {
+    if (!('serial' in navigator)) {
+      alert('当前浏览器不支持 Web Serial API，请使用最新版 Chrome 或 Edge 浏览器打开此页面！');
+      return;
+    }
+    try {
+      const baudRate = parseInt(document.getElementById('baudRate').value);
+      serialPort = await navigator.serial.requestPort();
+      await serialPort.open({ baudRate });
+      serialWriter = serialPort.writable.getWriter();
+
+      const statusEl = document.getElementById('connStatus');
+      statusEl.className = 'badge badge-ok';
+      statusEl.textContent = '● 主板已连接 (' + baudRate + ')';
+      document.getElementById('btnConnect').textContent = '✅ 已连接主板';
+      logSerial('串口连接成功！正在读取主板固件版本...');
+
+      readSerialLoop();
+      await sendGcode('version');
+    } catch (err) {
+      logSerial('连接取消或失败: ' + err.message);
+    }
+  }
+
+  async function readSerialLoop() {
+    const decoder = new TextDecoderStream();
+    serialPort.readable.pipeTo(decoder.writable);
+    const reader = decoder.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          const text = value.trim();
+          logSerial('主板返回: ' + text);
+          const fb = document.getElementById('commFeedback');
+          if (fb) {
+            fb.textContent = text || '已收到空响应';
+            fb.style.color = '#10b981';
+          }
+        }
+      }
+    } catch (e) {
+      logSerial('串口读取断开: ' + e.message);
+    }
+  }
+
+  async function sendGcode(cmd) {
+    logSerial('发送指令 → ' + cmd);
+    if (!serialWriter) {
+      logSerial('(提示: 当前为离线预览模式，连接真实主板后将自动下发至硬件)');
+      return;
+    }
+    const encoder = new TextEncoder();
+    await serialWriter.write(encoder.encode(cmd + '\n'));
+  }
+
+  async function writeToBoardSD() {
+    if (!serialWriter) {
+      alert('请先在第一步点击【连接主板串口】！\n\n如果主板以 USB U盘模式挂载在电脑上，你也可以直接点击右下角【下载 config.txt】并保存到主板盘符覆盖原文件。');
+      return;
+    }
+    if (!confirm('确定要将右侧生成的 config.txt 直接写入主板 SD 卡并重启主板吗？')) return;
+    logSerial('开始写入 /sd/config.txt ...');
+    const lines = currentConfigTxt.split('\n');
+    await sendGcode('rm /sd/config.txt');
+    for (const line of lines) {
+      if (line.trim() === '') continue;
+      const safeLine = line.replace(/"/g, '\\"');
+      await sendGcode(`echo "${safeLine}" >> /sd/config.txt`);
+    }
+    logSerial('写入完成！正在发送 reset 重启主板...');
+    await sendGcode('reset');
+    alert('配置已成功写入主板 TF 卡并触发重启！');
+  }
+
+  function switchStep(step) {
+    document.querySelectorAll('.acc-card').forEach(function(c, i) {
+      c.classList.toggle('open', i + 1 === step);
+    });
+    document.querySelectorAll('.cfg-nav-item').forEach(function(b) {
+      b.classList.toggle('active', parseInt(b.dataset.step, 10) === step);
+    });
+  }
+
+  function toggleAcc(step) {
+    const card = document.getElementById('step' + step);
+    if (card.classList.contains('open')) { card.classList.remove('open'); return; }
+    switchStep(step);
+  }
+
+  const BOARD_PROFILES = {
+    smoothie: {
+      name: 'Smoothieboard v1', mcu: 'LPC1769', firmware: 'Smoothie',
+      drivers: '5 路步进', limits: '6 路限位', mos: '4 路 MOS + 1 路扩展',
+      baud: '115200 / 250000', pinStyle: '1.xx / 2.xx',
+      driverId: 'DRV_SMOOTHIE', driverName: 'SmoothieDriver',
+      note: '引脚命名与当前生成模板一致；可直接使用下方电机、限位和 MOS 配置。'
+    },
+    mks_sbase: {
+      name: 'MKS SBase v1.3', mcu: 'LPC1768', firmware: 'Smoothie 兼容',
+      drivers: '5 路 DRV8825', limits: '6 路限位', mos: '4 路 MOS + 1 路扩展',
+      baud: '115200 / 250000', pinStyle: '1.xx / 2.xx',
+      driverId: 'DRV_SMOOTHIE', driverName: 'SmoothieDriver',
+      note: '引脚命名与 Smoothie 接近；请在固件中确认 MOS 与扩展 IO 的实际映射。'
+    },
+    skr_v14: {
+      name: 'BTT SKR v1.4', mcu: 'LPC1768', firmware: 'Marlin / Klipper',
+      drivers: '5 路可插拔驱动', limits: '3 路限位 + 探针', mos: '3 路 MOS',
+      baud: '115200 / 250000', pinStyle: 'P1_xx / P2_xx',
+      driverId: 'DRV_SKR', driverName: 'GcodeDriver',
+      note: 'SKR 使用 P 编号引脚，当前 1.xx/2.xx 模板不能直接套用；需要按板卡丝印替换电机、限位和 MOS 引脚。'
+    }
+  };
+
+  function renderBoardConfig() {
+    const p = BOARD_PROFILES[currentBoard] || BOARD_PROFILES.smoothie;
+    const el = document.getElementById('boardConfig');
+    if (!el) return;
+    el.innerHTML = `
+      <div class="board-config-head">
+        <div><strong>${p.name}</strong><span class="badge badge-ok">${p.firmware}</span></div>
+        <span style="font-size:12px;color:var(--muted);">引脚命名：${p.pinStyle}</span>
+      </div>
+      <div class="board-specs">
+        <div class="board-spec"><span>MCU</span><b>${p.mcu}</b></div>
+        <div class="board-spec"><span>步进驱动</span><b>${p.drivers}</b></div>
+        <div class="board-spec"><span>限位输入</span><b>${p.limits}</b></div>
+        <div class="board-spec"><span>MOS 输出</span><b>${p.mos}</b></div>
+        <div class="board-spec"><span>推荐波特率</span><b>${p.baud}</b></div>
+        <div class="board-spec"><span>驱动配置</span><b>${p.driverName}</b></div>
+      </div>
+      <div class="hint">${p.note}</div>
+    `;
+  }
+
+  function selectBoard(board) {
+    currentBoard = board;
+    const select = document.getElementById('boardType');
+    if (select && select.value !== board) select.value = board;
+    renderBoardConfig();
+    renderAll();
+  }
+
+  function toggleInvert(axis) {
+    dirInvert[axis] = !dirInvert[axis];
+    renderAll();
+    logSerial(`已切换 ${axis.toUpperCase()} 轴方向为: ${dirInvert[axis] ? '反向 (!)' : '正向'}`);
+  }
+
+  function jogAxis(axis, dist) {
+    sendGcode(`G91\nG0 ${axis}${dist} F3000\nG90`);
+  }
+
+  function toggleIO(name, state, cmd) {
+    ['on', 'off'].forEach(function(k) {
+      const active = (state === (k === 'on'));
+      [`btn_${name}_${k}`, `aq_${name}_${k}`].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('btn-active-state', active);
+      });
+    });
+    sendGcode(cmd);
+  }
+
+  function jogJn(axis, sign) {
+    const dist = parseFloat(document.getElementById('jnDist').value) || 1;
+    const distMap = { 1: 0.001, 2: 0.01, 3: 0.1, 4: 1.0, 5: 10.0 };
+    const d = distMap[dist] * sign;
+    const pct = parseInt(document.getElementById('jnSpeed').value) || 0;
+    const feed = Math.max(pct, 1) * 30;
+    sendGcode(`G91\nG0 ${axis}${d} F${feed}\nG90`);
+  }
+
+  function switchJogTab(name, btn) {
+    ['jog', 'special', 'actuator', 'safety'].forEach(function(n) {
+      const pane = document.getElementById(`opxpane_${n}`);
+      if (pane) pane.classList.toggle('active', n === name);
+    });
+    document.querySelectorAll('.opx-tab').forEach(function(t) { t.classList.remove('active'); });
+    if (btn) btn.classList.add('active');
+  }
+
+  async function toggleMachinePower() {
+    if (!serialPort) {
+      await connectSerial();
+    } else {
+      logSerial('机器运行中，如需停止请使用急停 M112。');
+    }
+  }
+
+  function calcSteps(angleId, microId, pitchId, teethId) {
+    const angle = parseFloat(document.getElementById(angleId).value);
+    const micro = parseFloat(document.getElementById(microId).value);
+    const pitch = parseFloat(document.getElementById(pitchId).value);
+    const teeth = parseFloat(document.getElementById(teethId).value);
+    if (!angle || !micro || !pitch || !teeth) return 80;
+    const stepsPerRev = (360 / angle) * micro;
+    return (stepsPerRev / (pitch * teeth)).toFixed(4);
+  }
+
+  function calcZSteps() {
+    const mode = document.getElementById('headStruct').value;
+    const angle = parseFloat(document.getElementById('z_angle').value);
+    const micro = parseFloat(document.getElementById('z_micro').value);
+    if (!angle || !micro) return '0.0000';
+    const stepsPerRev = (360 / angle) * micro;
+
+    if (mode === 'belt') {
+      const pitch = parseFloat(document.getElementById('z_pitch').value);
+      const teeth = parseFloat(document.getElementById('z_teeth').value);
+      if (!pitch || !teeth) return '0.0000';
+      return (stepsPerRev / (pitch * teeth)).toFixed(4);
+    }
+    if (mode === 'screw') {
+      const lead = parseFloat(document.getElementById('z_lead').value);
+      if (!lead) return '0.0000';
+      return (stepsPerRev / lead).toFixed(4);
+    }
+
+    const lever = parseFloat(document.getElementById('z_lever').value);
+    const refAngle = parseFloat(document.getElementById('z_ref_angle').value);
+    if (!lever || isNaN(refAngle)) return '0.0000';
+    const cos = Math.cos(refAngle * Math.PI / 180);
+    if (cos <= 0.01) return '0.0000';
+    return (stepsPerRev / (2 * Math.PI * lever * cos)).toFixed(4);
+  }
+
+  function checkPinConflicts() {
+    const selects = [...document.querySelectorAll('.io-pin'), ...document.querySelectorAll('.mos-pin'), ...document.querySelectorAll('.motor-pin')];
+    const used = {};
+    let conflict = false;
+    selects.forEach(s => {
+      s.style.borderColor = '#e2e8f0';
+      if (s.value !== 'none') {
+        if (used[s.value]) {
+          conflict = true;
+          s.style.borderColor = '#ef4444';
+          used[s.value].style.borderColor = '#ef4444';
+        } else {
+          used[s.value] = s;
+        }
+      }
+    });
+    const badge = document.getElementById('pinStatus');
+    badge.className = conflict ? 'badge badge-warn' : 'badge badge-ok';
+    badge.textContent = conflict ? '⚠️ 引脚存在冲突' : '引脚无冲突';
+  }
+
+  function limitSideOf(selectId) {
+    const sel = document.getElementById(selectId);
+    const text = sel.options[sel.selectedIndex].text;
+    return text.indexOf('MAX') >= 0 ? 'max' : 'min';
+  }
+
+  function renderSchematic() {
+    const kin = document.getElementById('kinematics').value;
+    const headCount = document.getElementById('headCount').value;
+    const headStruct = document.getElementById('headStruct').value;
+    const nozzleCount = parseInt(document.getElementById('nozzleCount').value, 10) || 1;
+    const xHome = document.getElementById('xHomeDir').value === 'home_to_max' ? 'max' : 'min';
+    const yHome = document.getElementById('yHomeDir').value === 'home_to_max' ? 'max' : 'min';
+    const zHome = document.getElementById('zHomeDir').value === 'home_to_max' ? 'max' : 'min';
+    const xPin = document.getElementById(xHome === 'max' ? 'pin_x_endstop' : 'pin_x_low').value;
+    const yPin = document.getElementById(yHome === 'max' ? 'pin_y_endstop' : 'pin_y_low').value;
+    const zPin = document.getElementById(zHome === 'max' ? 'pin_z_endstop' : 'pin_z_low').value;
+    const xLimit = xHome;
+    const yLimit = yHome;
+    const zLimit = zHome;
+    const xBad = xLimit !== xHome;
+    const yBad = yLimit !== yHome;
+    const zBad = zLimit !== zHome;
+
+    const headStructLabel = headStruct === 'rocker' ? '翘板机头' : (headStruct === 'screw' ? '丝杆机头' : '同步带机头');
+    const kinLabel = kin === 'corexy' ? 'CoreXY' : 'Cartesian';
+    document.getElementById('schematicMeta').textContent =
+      kinLabel + ' · ' + (headCount === '2' ? '双机头' : '单机头') + ' · ' + headStructLabel +
+      ' · ' + nozzleCount + ' 吸嘴/头';
+
+    const headXs = headCount === '2' ? [250, 390] : [320];
+
+    let s = '';
+    s += '<defs><marker id="scArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="sc-arrow-head" d="M1 1 L7 4 L1 7 Z"/></marker></defs>';
+    s += '<rect class="sc-frame" x="110" y="56" width="420" height="236" rx="8"/>';
+
+    if (kin === 'corexy') {
+      s += '<line class="sc-belt" x1="110" y1="56" x2="320" y2="140"/>';
+      s += '<line class="sc-belt" x1="530" y1="56" x2="320" y2="140"/>';
+      s += '<line class="sc-belt" x1="110" y1="292" x2="320" y2="140"/>';
+      s += '<line class="sc-belt" x1="530" y1="292" x2="320" y2="140"/>';
+      s += '<text class="sc-label" x="522" y="276" text-anchor="end">CoreXY 同步带</text>';
+    }
+
+    s += '<line class="sc-rail" x1="110" y1="56" x2="110" y2="292"/>';
+    s += '<line class="sc-rail" x1="530" y1="56" x2="530" y2="292"/>';
+    s += '<line class="sc-rail" x1="110" y1="140" x2="530" y2="140"/>';
+
+    headXs.forEach(function (cx, i) {
+      s += '<rect class="sc-head" x="' + (cx - 24) + '" y="140" width="48" height="34" rx="8"/>';
+      s += '<text class="sc-strong" x="' + cx + '" y="162" text-anchor="middle">H' + (i + 1) + '</text>';
+      let ns;
+      if (nozzleCount === 1) ns = [cx];
+      else if (nozzleCount === 2) ns = [cx - 9, cx + 9];
+      else ns = [cx - 15, cx - 5, cx + 5, cx + 15];
+      ns.forEach(function (nx) {
+        s += '<circle class="sc-nozzle" cx="' + nx + '" cy="182" r="3.5"/>';
+      });
+    });
+
+    s += '<text class="sc-label" x="320" y="198" text-anchor="middle">Z 传动: ' + headStructLabel + '</text>';
+
+    s += '<line class="sc-arrow" x1="92" y1="208" x2="536" y2="208" marker-end="url(#scArrow)"/>';
+    s += '<text class="sc-label" x="80" y="212" text-anchor="middle">低</text>';
+    s += '<text class="sc-label" x="548" y="212" text-anchor="middle">高</text>';
+    s += '<text class="sc-label" x="320" y="228" text-anchor="middle">X 轴</text>';
+    s += '<line class="sc-arrow" x1="444" y1="294" x2="444" y2="42" marker-end="url(#scArrow)"/>';
+    s += '<text class="sc-label" x="462" y="304">低</text>';
+    s += '<text class="sc-label" x="462" y="38">高</text>';
+    s += '<text class="sc-label" x="462" y="170">Y 轴</text>';
+
+    function limitBox(x, y, active, bad) {
+      return '<rect class="sc-limit' + (active ? ' active' : '') + (active && bad ? ' bad' : '') + '" x="' + (x - 7) + '" y="' + (y - 7) + '" width="14" height="14" rx="3"/>';
+    }
+    s += limitBox(104, 208, xLimit === 'min', xBad);
+    s += limitBox(524, 208, xLimit === 'max', xBad);
+    s += limitBox(444, 50, yLimit === 'max', yBad);
+    s += limitBox(444, 286, yLimit === 'min', yBad);
+
+    document.getElementById('machineSchematic').innerHTML = s;
+
+    const legend = [
+      '<span class="sc-legend-item"><i class="sc-dot' + (xBad ? ' bad' : '') + '"></i>X 限位 ' + xPin + '（' + (xLimit === 'max' ? 'MAX 高点' : 'MIN 低点') + '）· 归位 ' + (xHome === 'max' ? '高点' : '低点') + '</span>',
+      '<span class="sc-legend-item"><i class="sc-dot' + (yBad ? ' bad' : '') + '"></i>Y 限位 ' + yPin + '（' + (yLimit === 'max' ? 'MAX 高点' : 'MIN 低点') + '）· 归位 ' + (yHome === 'max' ? '高点' : '低点') + '</span>',
+      '<span class="sc-legend-item"><i class="sc-dot' + (zBad ? ' bad' : '') + '"></i>Z 限位 ' + zPin + '（' + (zLimit === 'max' ? 'MAX 高点' : 'MIN 低点') + '）· 归位 ' + (zHome === 'max' ? '高点' : '低点') + '</span>',
+      '<span class="sc-legend-item">箭头指向高点，另一端为低点</span>'
+    ].join('');
+    document.getElementById('schematicLegend').innerHTML = legend;
+
+    const bads = [];
+    if (xBad) bads.push('X');
+    if (yBad) bads.push('Y');
+    if (zBad) bads.push('Z');
+    const note = document.getElementById('schematicNote');
+    if (bads.length) {
+      note.className = 'schematic-note show';
+      note.textContent = bads.join(' / ') + ' 轴限位开关位置与归位方向不一致，请调整后再写入主板。';
+    } else {
+      note.className = 'schematic-note';
+      note.textContent = '';
+    }
+
+    renderRockerSchematic();
+  }
+
+  function renderRockerSchematic() {
+    const card = document.getElementById('rockerCard');
+    const isRocker = document.getElementById('headStruct').value === 'rocker';
+    if (!isRocker) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+
+    const L = parseFloat(document.getElementById('z_lever').value) || 0;
+    const theta = parseFloat(document.getElementById('z_ref_angle').value) || 0;
+    const drawTheta = Math.min(20, Math.max(8, Math.abs(theta) || 14));
+    const rad = drawTheta * Math.PI / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const ox = 320;
+    const oy = 120;
+    const Lpx = Math.min(175, Math.max(110, 80 + L * 4));
+    const lx = ox - Lpx * cos;
+    const ly = oy + Lpx * sin;
+    const rx = ox + Lpx * cos;
+    const ry = oy - Lpx * sin;
+    const tick = 6;
+
+    function tickAt(x, y, px, py) {
+      return `<line class="rock-tick" x1="${x - tick * px}" y1="${y - tick * py}" x2="${x + tick * px}" y2="${y + tick * py}"/>`;
+    }
+
+    let s = '';
+    s += `<line x1="70" y1="${oy}" x2="570" y2="${oy}" stroke="var(--border)" stroke-width="1" stroke-dasharray="5 5"/>`;
+    s += `<line class="rock-stand" x1="${ox}" y1="${oy + 8}" x2="${ox}" y2="250"/>`;
+    s += `<line class="rock-stand" x1="${ox - 36}" y1="250" x2="${ox + 36}" y2="250"/>`;
+    s += `<text class="rock-label" x="${ox + 42}" y="247">固定支点</text>`;
+    s += `<line class="rock-beam" x1="${lx}" y1="${ly}" x2="${rx}" y2="${ry}"/>`;
+    s += `<circle class="rock-pivot" cx="${ox}" cy="${oy}" r="7"/>`;
+    s += `<circle cx="${ox}" cy="${oy}" r="2.5" fill="var(--text)"/>`;
+    s += `<text class="rock-strong" x="${ox}" y="${oy - 16}" text-anchor="middle">支点 O</text>`;
+    s += `<path d="M ${ox + 54} ${oy} A 54 54 0 0 0 ${ox + 54 * cos} ${oy - 54 * sin}" fill="none" stroke="var(--muted)" stroke-width="1.2"/>`;
+    s += `<text class="rock-label" x="${ox + 60}" y="${oy - 10}">θ</text>`;
+
+    s += tickAt(ox + 14 * sin, oy + 14 * cos, sin, cos);
+    s += tickAt(lx + 14 * sin, ly + 14 * cos, sin, cos);
+    s += `<line class="rock-dim" x1="${ox + 14 * sin}" y1="${oy + 14 * cos}" x2="${lx + 14 * sin}" y2="${ly + 14 * cos}"/>`;
+    s += `<text class="rock-dim-label" x="${(ox + lx) / 2 + 30 * sin}" y="${(oy + ly) / 2 + 30 * cos}" text-anchor="middle" stroke="var(--card)" stroke-width="4" paint-order="stroke">L</text>`;
+
+    s += tickAt(ox - 14 * sin, oy - 14 * cos, -sin, -cos);
+    s += tickAt(rx - 14 * sin, ry - 14 * cos, -sin, -cos);
+    s += `<line class="rock-dim" x1="${ox - 14 * sin}" y1="${oy - 14 * cos}" x2="${rx - 14 * sin}" y2="${ry - 14 * cos}"/>`;
+    s += `<text class="rock-dim-label" x="${(ox + rx) / 2 - 30 * sin}" y="${(oy + ry) / 2 - 30 * cos}" text-anchor="middle" stroke="var(--card)" stroke-width="4" paint-order="stroke">L</text>`;
+
+    function assembly(x, y, name, state) {
+      let a = '';
+      a += `<line class="rock-guide" x1="${x}" y1="${y - 44}" x2="${x}" y2="${y + 56}"/>`;
+      a += `<rect class="rock-motor" x="${x - 11}" y="${y - 38}" width="22" height="26" rx="4"/>`;
+      a += `<text class="rock-label" x="${x}" y="${y - 20}" text-anchor="middle">M</text>`;
+      a += `<line class="rock-nozzle" x1="${x}" y1="${y}" x2="${x}" y2="${y + 46}"/>`;
+      a += `<path class="rock-tip" d="M ${x - 5} ${y + 46} L ${x} ${y + 56} L ${x + 5} ${y + 46} Z"/>`;
+      a += `<circle class="rock-contact" cx="${x}" cy="${y}" r="4.5"/>`;
+      a += `<text class="rock-label" x="${x}" y="${y + 76}" text-anchor="middle">${name} ${state}</text>`;
+      return a;
+    }
+    s += assembly(lx, ly, 'N1', '下压');
+    s += assembly(rx, ry, 'N2', '回弹');
+    s += `<text class="rock-label" x="${lx - 10}" y="${ly + 4}" text-anchor="end">接触点</text>`;
+    s += `<text class="rock-label" x="${rx + 10}" y="${ry + 4}" text-anchor="start">接触点</text>`;
+    s += `<text class="rock-formula" x="320" y="286" text-anchor="middle">L = 支点中心 → 翘板与吸嘴组件的接触点（L1 = L2）</text>`;
+    s += `<text class="rock-formula" x="320" y="304" text-anchor="middle">steps/mm = S / (2π · L · cosθ)　图示倾角放大，实际 θ = ${theta}°</text>`;
+
+    document.getElementById('rockerSchematic').innerHTML = s;
+    document.getElementById('rockerMeta').textContent =
+      `L = ${L.toFixed(1)} mm · 工作角 ${theta}° · 两侧对称`;
+    document.getElementById('rockerLegend').innerHTML = [
+      '<span class="sc-legend-item"><i class="sc-dot"></i>支点中心 O</span>',
+      '<span class="sc-legend-item"><i class="sc-dot bad"></i>翘板与吸嘴组件接触点</span>',
+      '<span class="sc-legend-item">L：支点中心到接触点</span>',
+      '<span class="sc-legend-item">M：与吸嘴同轴的旋转电机</span>',
+      '<span class="sc-legend-item">正转 N1 下压 / 反转 N2 下压</span>',
+      !L ? '<span class="sc-legend-item" style="color:var(--danger)">L 未填写，无法计算</span>' : ''
+    ].join('');
+  }
+
+  const MOTOR_AXES = [
+    { key: 'x',  label: 'X',  pins: { step: '2.0', dir: '0.5',  en: '0.4'  } },
+    { key: 'y',  label: 'Y',  pins: { step: '2.1', dir: '0.11', en: '0.10' } },
+    { key: 'z',  label: 'Z',  pins: { step: '2.2', dir: '0.20', en: '0.19' } },
+    { key: 'c1', label: 'C1', pins: { step: '2.3', dir: '0.22', en: '0.21' } },
+    { key: 'c2', label: 'C2', pins: { step: '2.8', dir: '2.13', en: '4.29' } }
+  ];
+  const MOTOR_PIN_OPTIONS = ['2.0', '2.1', '2.2', '2.3', '2.8', '0.4', '0.5', '0.10', '0.11', '0.19', '0.20', '0.21', '0.22', '2.13', '4.29'];
+
+  function motorPinOptions(selected) {
+    return MOTOR_PIN_OPTIONS.map(p => `<option value="${p}"${p === selected ? ' selected' : ''}>${p}</option>`).join('');
+  }
+
+  function renderMotorPins() {
+    const table = document.getElementById('motorPinTable');
+    if (!table) return;
+    table.innerHTML = `
+      <div class="motor-pin-head"><span>轴</span><span>Step</span><span>Dir</span><span>EN</span></div>
+      ${MOTOR_AXES.map(a => `
+        <div class="motor-pin-row">
+          <strong>${a.label}</strong>
+          <select class="motor-pin" id="m_${a.key}_step" onchange="renderAll()">${motorPinOptions(a.pins.step)}</select>
+          <select class="motor-pin" id="m_${a.key}_dir" onchange="renderAll()">${motorPinOptions(a.pins.dir)}</select>
+          <select class="motor-pin" id="m_${a.key}_en" onchange="renderAll()">${motorPinOptions(a.pins.en)}</select>
+        </div>`).join('')}
+    `;
+  }
+
+  function testCommunication() {
+    const port = document.getElementById('boardPort').value;
+    const fb = document.getElementById('commFeedback');
+    if (serialWriter) {
+      fb.textContent = `已通过 ${port} 发送测试指令，等待主板反馈...`;
+      fb.style.color = '#10b981';
+      logSerial(`[测试] 端口 ${port} 发送 version`);
+      sendGcode('version');
+    } else {
+      fb.textContent = `未连接：${port} 未打开，无法测试`;
+      fb.style.color = '#ef4444';
+      logSerial(`[测试] 端口 ${port} 未连接或无响应`);
+    }
+  }
+
+  // 按吸嘴数量动态生成吸嘴旋转电机配置（步进角 + 驱动细分）
+  function renderNozzleMotors() {
+    const wrap = document.getElementById('nozzleMotorConfig');
+    if (!wrap) return;
+    const count = parseInt(document.getElementById('nozzleCount').value, 10) || 1;
+    const prev = {};
+    wrap.querySelectorAll('select[data-c]').forEach(function (s) { prev[s.dataset.c] = s.value; });
+    wrap.querySelectorAll('select[data-s]').forEach(function (s) { prev['sub' + s.dataset.s] = s.value; });
+    wrap.innerHTML = '';
+    for (let i = 1; i <= count; i++) {
+      const k = 'C' + i;
+      const g = document.createElement('div');
+      g.className = 'form-group';
+      const label = document.createElement('label');
+      label.textContent = '吸嘴电机 ' + k;
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex; gap:8px;';
+      const sel = document.createElement('select');
+      sel.dataset.c = k;
+      sel.setAttribute('onchange', 'renderAll()');
+      sel.innerHTML = '<option value="1.8">步进角 1.8°</option><option value="0.9">步进角 0.9°</option><option value="0.45">步进角 0.45°</option>';
+      const sub = document.createElement('select');
+      sub.dataset.s = k;
+      sub.setAttribute('onchange', 'renderAll()');
+      sub.innerHTML = [1, 2, 4, 8, 16, 32, 64, 128, 256].map(function (v) {
+        return '<option value="' + v + '">细分 ' + v + '</option>';
+      }).join('');
+      row.appendChild(sel);
+      row.appendChild(sub);
+      g.appendChild(label);
+      g.appendChild(row);
+      wrap.appendChild(g);
+      sel.value = prev[k] || '1.8';
+      sub.value = prev['sub' + k] || '16';
+    }
+  }
+
+  function renderAll() {
+    checkPinConflicts();
+
+    const headStruct = document.getElementById('headStruct').value;
+    const isRocker = headStruct === 'rocker';
+    const nozzleSelect = document.getElementById('nozzleCount');
+    nozzleSelect.disabled = isRocker;
+    if (isRocker) nozzleSelect.value = '2';
+    renderNozzleMotors();
+    document.getElementById('zAxisCard').setAttribute('data-zmode', headStruct);
+
+    const xSteps = calcSteps('x_angle', 'x_micro', 'x_pitch', 'x_teeth');
+    const ySteps = calcSteps('y_angle', 'y_micro', 'y_pitch', 'y_teeth');
+    const zSteps = calcZSteps();
+    const zNote = document.getElementById('zNote');
+    if (headStruct === 'rocker') {
+      const refAngle = parseFloat(document.getElementById('z_ref_angle').value);
+      zNote.className = 'axis-note warn';
+      zNote.textContent = (isNaN(refAngle) || Math.abs(refAngle) >= 89)
+        ? '工作角接近 90°，垂直位移趋近于零，步距会急剧增大；请把工作角设在常用区间。'
+        : '翘板两侧对称，L1 = L2；正转 N1 下压/N2 回弹，反转 N2 下压/N1 回弹。两侧共用 gamma，steps/mm 相同；A/B 是两条独立的同轴旋转轴。';
+    } else {
+      zNote.className = 'axis-note';
+      zNote.textContent = '';
+    }
+    if (document.getElementById('headCount').value === '2') {
+      zNote.className = 'axis-note warn';
+      zNote.textContent = (zNote.textContent ? zNote.textContent + ' ' : '') +
+        '双机头需要两条吸嘴升降轴，当前模板只生成 gamma；H2 需要额外轴映射。';
+    }
+
+    document.getElementById('res_x_steps').textContent = `${xSteps} steps/mm`;
+    document.getElementById('res_y_steps').textContent = `${ySteps} steps/mm`;
+    document.getElementById('res_z_steps').textContent = `${zSteps} steps/mm`;
+
+    const mPin = (id) => {
+      const el = document.getElementById(id);
+      return el ? el.value : '';
+    };
+    const xDirPin = mPin('m_x_dir') + (dirInvert.x ? '!' : '');
+    const yDirPin = mPin('m_y_dir') + (dirInvert.y ? '!' : '');
+    const zDirPin = mPin('m_z_dir') + (dirInvert.z ? '!' : '');
+    const lblX = document.getElementById('lbl_x_dir');
+    const lblY = document.getElementById('lbl_y_dir');
+    const lblZ = document.getElementById('lbl_z_dir');
+    if (lblX) lblX.textContent = `(${dirInvert.x ? '反向' : '正向'} ${xDirPin})`;
+    if (lblY) lblY.textContent = `(${dirInvert.y ? '反向' : '正向'} ${yDirPin})`;
+    if (lblZ) lblZ.textContent = `(${dirInvert.z ? '反向' : '正向'} ${zDirPin})`;
+
+    const kinematics = document.getElementById('kinematics').value;
+    const headCount = document.getElementById('headCount').value;
+    const xHome = document.getElementById('xHomeDir').value;
+    const yHome = document.getElementById('yHomeDir').value;
+    const zHome = document.getElementById('zHomeDir').value;
+    const xEnd = document.getElementById(xHome === 'home_to_max' ? 'pin_x_endstop' : 'pin_x_low').value;
+    const yEnd = document.getElementById(yHome === 'home_to_max' ? 'pin_y_endstop' : 'pin_y_low').value;
+    const zEnd = document.getElementById(zHome === 'home_to_max' ? 'pin_z_endstop' : 'pin_z_low').value;
+    const nozzleCount = parseInt(document.getElementById('nozzleCount').value, 10) || 1;
+    const hasSecondAxis = headCount === '2' || nozzleCount >= 2;
+    const headStructLabel = headStruct === 'rocker' ? '翘板机头' : (headStruct === 'screw' ? '丝杆机头' : '同步带机头');
+    const zLever = parseFloat(document.getElementById('z_lever').value) || 0;
+    const zRef = parseFloat(document.getElementById('z_ref_angle').value) || 0;
+
+    let cfg = [
+      `# ====================================================================`,
+      `# OpenPnP 贴片机专用主板配置 (由硬件同步向导 v2 自动生成)`,
+      `# 主板: ${(BOARD_PROFILES[currentBoard] || BOARD_PROFILES.smoothie).name} | 供电: ${document.getElementById('boardVoltage').value}`,
+      `# 机架: ${kinematics} | 机头: ${headCount} x ${headStructLabel} | 吸嘴/头: ${nozzleCount}`,
+      `# ====================================================================`,
+      ``,
+      `## 1. 运动学与自动换算毫米步数`,
+      `arm_solution                                 ${kinematics}`,
+      `corexy_homing                                ${kinematics === 'corexy' ? 'true' : 'false'}`,
+      `alpha_steps_per_mm                           ${xSteps}`,
+      `beta_steps_per_mm                            ${ySteps}`,
+      `# Z/吸嘴升降: ${headStructLabel}${headStruct === 'rocker' ? `（对称双吸嘴, L=${zLever}mm, 工作角=${zRef}°）` : ''}`,
+      `gamma_steps_per_mm                           ${zSteps}`,
+      `${headStruct === 'rocker' ? '# 翘板正转 N1 下压/N2 回弹，反转 N2 下压/N1 回弹；两侧共用 gamma' : ''}`,
+      `${headStruct === 'rocker' ? '# 两侧旋转电机与吸嘴同轴，A/B 为独立旋转轴' : ''}`,
+      `${headCount === '2' ? '# 注意: 双机头 H2 的吸嘴升降需要额外轴映射' : ''}`,
+      `default_feed_rate                            15000`,
+      `default_seek_rate                            25000`,
+      `acceleration                                 3000`,
+      `junction_deviation                           0.05`,
+      ``,
+      `## 2. 步进电机引脚与实时校准方向`,
+      `alpha_step_pin                               ${mPin('m_x_step')}`,
+      `alpha_dir_pin                                ${xDirPin}`,
+      `alpha_en_pin                                 ${mPin('m_x_en')}`,
+      `alpha_current                                1.5`,
+      ``,
+      `beta_step_pin                                ${mPin('m_y_step')}`,
+      `beta_dir_pin                                 ${yDirPin}`,
+      `beta_en_pin                                  ${mPin('m_y_en')}`,
+      `beta_current                                 1.5`,
+      ``,
+      `gamma_step_pin                               ${mPin('m_z_step')}`,
+      `gamma_dir_pin                                ${zDirPin}`,
+      `gamma_en_pin                                 ${mPin('m_z_en')}`,
+      `gamma_current                                1.2`,
+      ``,
+      `# C1 旋转轴 (A / Delta)`,
+      `delta_steps_per_mm                           8.8889`,
+      `delta_step_pin                               ${mPin('m_c1_step')}`,
+      `delta_dir_pin                                ${mPin('m_c1_dir')}`,
+      `delta_en_pin                                 ${mPin('m_c1_en')}`,
+      `delta_current                                0.8`,
+      ``
+    ];
+
+    if (hasSecondAxis) {
+      cfg.push(
+        `# ${headCount === '1' ? '吸嘴 2' : '机头 2'} 旋转轴 (C2 / Epsilon)`,
+        `epsilon_steps_per_mm                         8.8889`,
+        `epsilon_step_pin                             ${mPin('m_c2_step')}`,
+        `epsilon_dir_pin                              ${mPin('m_c2_dir')}`,
+        `epsilon_en_pin                               ${mPin('m_c2_en')}`,
+        `epsilon_current                              0.8`,
+        ``
+      );
+    }
+
+    cfg.push(
+      `## 3. 归位与限位开关`,
+      `endstops_enable                              true`,
+      `homing_order                                 ZXY`,
+      `# 行程与软限位在 OpenPnP 轴配置中设置`,
+      `alpha_min_endstop                            ${xHome === 'home_to_min' ? xEnd + '^' : 'nc'}`,
+      `alpha_max_endstop                            ${xHome === 'home_to_max' ? xEnd + '^' : 'nc'}`,
+      `alpha_homing_direction                       ${xHome}`,
+      ``,
+      `beta_min_endstop                             ${yHome === 'home_to_min' ? yEnd + '^' : 'nc'}`,
+      `beta_max_endstop                             ${yHome === 'home_to_max' ? yEnd + '^' : 'nc'}`,
+      `beta_homing_direction                        ${yHome}`,
+      ``,
+      `gamma_min_endstop                            ${zHome === 'home_to_min' ? zEnd + '^' : 'nc'}`,
+      `gamma_max_endstop                            ${zHome === 'home_to_max' ? zEnd + '^' : 'nc'}`,
+      `gamma_homing_direction                       ${zHome}`,
+      ``,
+    );
+
+    const nozzleMotorCfgs = Array.from(document.querySelectorAll('#nozzleMotorConfig select[data-c]')).map(function (s) {
+      const sub = document.querySelector('#nozzleMotorConfig select[data-s="' + s.dataset.c + '"]');
+      return { name: s.dataset.c, step: s.value, sub: sub ? sub.value : '16' };
+    });
+
+    cfg.push(`## 4. 吸嘴旋转电机 (与 OpenPnP machine.xml 自动对齐)`);
+    nozzleMotorCfgs.forEach(function (m) {
+      cfg.push(`# 吸嘴电机 ${m.name}: 步进角 ${m.step}° / 驱动细分 ${m.sub}`);
+    });
+    cfg.push(``);
+    cfg.push(
+      `switch.vac1.enable                           true`,
+      `switch.vac1.input_on_command                 M804`,
+      `switch.vac1.input_off_command                M805`,
+      `switch.vac1.output_pin                       ${document.getElementById('pin_vac1').value}`,
+      `switch.vac1.output_type                      digital`,
+      ``
+    );
+
+    if (hasSecondAxis && document.getElementById('pin_vac2').value !== 'none') {
+      cfg.push(
+        `switch.vac2.enable                           true`,
+        `switch.vac2.input_on_command                 M806`,
+        `switch.vac2.input_off_command                M807`,
+        `switch.vac2.output_pin                       ${document.getElementById('pin_vac2').value}`,
+        `switch.vac2.output_type                      digital`,
+        ``
+      );
+    }
+
+    const btn1 = document.getElementById('pin_btn1').value;
+    const btn2 = document.getElementById('pin_btn2').value;
+    if (btn1 !== 'none' || btn2 !== 'none') {
+      cfg.push(`## 5. 扩展物理按键`);
+      if (btn1 !== 'none') {
+        cfg.push(
+          `switch.ext_btn1.enable                       true`,
+          `switch.ext_btn1.input_pin                    ${btn1}^`,
+          `switch.ext_btn1.input_pin_behavior           momentary`,
+          `switch.ext_btn1.output_on_command            G28`,
+          ``
+        );
+      }
+      if (btn2 !== 'none') {
+        cfg.push(
+          `switch.ext_btn2.enable                       true`,
+          `switch.ext_btn2.input_pin                    ${btn2}^`,
+          `switch.ext_btn2.input_pin_behavior           toggle`,
+          `switch.ext_btn2.output_on_command            M800`,
+          `switch.ext_btn2.output_off_command           M801`,
+          ``
+        );
+      }
+    }
+
+    cfg.push(
+      `## 6. 系统安全（已屏蔽温控防报错）`,
+      `temperature_control.hotend.enable            false`,
+      `temperature_control.bed.enable               false`,
+      `uart0.baud_rate                              ${document.getElementById('baudRate').value}`
+    );
+
+    currentConfigTxt = cfg.join('\n');
+
+    const topLedActuatorXml = '';
+    const botLedActuatorXml = '';
+    const topLedCmdXml = '';
+    const botLedCmdXml = '';
+
+    const hasSecondNozzle = headCount === '2' || nozzleCount >= 2;
+    const boardProfile = BOARD_PROFILES[currentBoard] || BOARD_PROFILES.smoothie;
+
+    currentMachineXml = `<!-- OpenPnP machine.xml 同步硬件与执行器配置片段 -->
+<openpnp-machine>
+  <machine class="org.openpnp.machine.reference.ReferenceMachine">
+    <!-- 行程与软限位在 OpenPnP 轴配置中设置 -->
+    <axes>
+      <axis class="org.openpnp.machine.reference.axis.ReferenceControllerAxis" id="AX_X" name="X" type="X" />
+      <axis class="org.openpnp.machine.reference.axis.ReferenceControllerAxis" id="AX_Y" name="Y" type="Y" />
+      <axis class="org.openpnp.machine.reference.axis.ReferenceControllerAxis" id="AX_Z" name="Z" type="Z" />
+      <axis class="org.openpnp.machine.reference.axis.ReferenceControllerAxis" id="AX_A" name="A" type="Rotation" />
+      ${hasSecondNozzle ? '<axis class="org.openpnp.machine.reference.axis.ReferenceControllerAxis" id="AX_B" name="B" type="Rotation" />' : ''}
+    </axes>
+
+    <!-- 机头结构: ${headStructLabel} | 吸嘴/头: ${nozzleCount} -->
+    ${headStruct === 'rocker' ? '<!-- 翘板: N1/N2 共用 AX_Z；正转 N1 下压，反转 N2 下压 -->' : ''}
+    ${headStruct === 'rocker' && headCount === '2' ? '<!-- 双翘板机头：当前模板只生成 H1 的 N1/N2，H2 需要独立翘板轴与旋转轴 -->' : ''}
+    ${headCount * nozzleCount > 2 ? '<!-- 注意：当前模板仅生成 N1/N2 的旋转与真空映射；更多吸嘴需要共享旋转或扩展 IO -->' : ''}
+    <heads>
+      <head class="org.openpnp.machine.reference.ReferenceHead" id="H1" name="H1">
+        <nozzles>
+          <nozzle class="org.openpnp.machine.reference.ReferenceNozzle" id="N1" name="N1" axis-X-id="AX_X" axis-Y-id="AX_Y" axis-Z-id="AX_Z" axis-rotation-id="AX_A" vacuum-sense-actuator-name="Vac1" />
+          ${hasSecondNozzle ? '<nozzle class="org.openpnp.machine.reference.ReferenceNozzle" id="N2" name="N2" axis-X-id="AX_X" axis-Y-id="AX_Y" axis-Z-id="AX_Z" axis-rotation-id="AX_B" vacuum-sense-actuator-name="Vac2" />' : ''}
+        </nozzles>
+        <actuators>
+          ${topLedActuatorXml}
+          <actuator class="org.openpnp.machine.reference.ReferenceActuator" id="ACT_VAC1" name="Vac1" />
+          ${hasSecondNozzle ? '<actuator class="org.openpnp.machine.reference.ReferenceActuator" id="ACT_VAC2" name="Vac2" />' : ''}
+        </actuators>
+        <cameras>
+          <camera class="org.openpnp.machine.reference.camera.OpenPnpCaptureCamera" id="CAM_TOP" name="TopCamera" looking="Down" />
+        </cameras>
+      </head>
+    </heads>
+
+    <actuators>
+      ${botLedActuatorXml}
+    </actuators>
+
+    <drivers>
+      <driver class="org.openpnp.machine.reference.driver.GcodeDriver" id="${boardProfile.driverId}" name="${boardProfile.driverName}" baud="${document.getElementById('baudRate').value}">
+        ${topLedCmdXml}
+        ${botLedCmdXml}
+        <command type="ACTUATE_BOOLEAN_COMMAND" actuator-id="ACT_VAC1" on="true"><text><![CDATA[M804]]></text></command>
+        <command type="ACTUATE_BOOLEAN_COMMAND" actuator-id="ACT_VAC1" on="false"><text><![CDATA[M805]]></text></command>
+        ${hasSecondNozzle ? '<command type="ACTUATE_BOOLEAN_COMMAND" actuator-id="ACT_VAC2" on="true"><text><![CDATA[M806]]></text></command>\n        <command type="ACTUATE_BOOLEAN_COMMAND" actuator-id="ACT_VAC2" on="false"><text><![CDATA[M807]]></text></command>' : ''}
+      </driver>
+    </drivers>
+  </machine>
+</openpnp-machine>`;
+
+    renderSchematic();
+  }
+
+  function downloadFile(filename, content) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+
+  renderBoardConfig();
+  renderMotorPins();
+  renderAll();
+
+  // 操作面板：自由画布 + 预设对齐布局 + 宽度持久化
+  (function() {
+    const grid = document.querySelector('.opx-grid');
+    if (!grid) return;
+    const STORE_KEY = 'opxFreePos2';
+    const DOCK_KEY = 'opxDockW';
+    const refs = {};
+    let suppressClick = false;
+    let inited = false;
+
+    // 应用保存的面板宽度（默认 700）
+    (function applyDockWidth() {
+      let w = parseInt(localStorage.getItem(DOCK_KEY), 10);
+      if (!w || w < 0) w = 700;
+      const maxW = Math.max(520, window.innerWidth - 420);
+      w = Math.min(w, maxW);
+      document.documentElement.style.setProperty('--opxdock-w', w + 'px');
+    })();
+
+    function keyOf(el) {
+      const t = el.getAttribute('title') || '';
+      if (t.indexOf('启停机器') >= 0) return 'power';
+      if (t.indexOf('全轴归零') >= 0) return 'home';
+      if (t === 'Y+') return 'yp';
+      if (t === 'Y−') return 'yn';
+      if (t === 'X−') return 'xm';
+      if (t.indexOf('X/Y 归位') >= 0) return 'xpark';
+      if (t === 'X+') return 'xp';
+      if (t === 'Z+') return 'zp';
+      if (t.indexOf('Z 归位') >= 0) return 'zpark';
+      if (t === 'Z−') return 'zn';
+      if (t.indexOf('定位选中吸嘴') >= 0) return 'posNozzle';
+      if (t.indexOf('定位相机') >= 0) return 'posCam';
+      if (t.indexOf('C−') >= 0) return 'cm';
+      if (t.indexOf('C 归位') >= 0) return 'cpark';
+      if (t.indexOf('C+') >= 0) return 'cp';
+      if (el.classList.contains('opx-lbl-big')) {
+        const s = el.textContent.trim();
+        if (s === 'X/Y') return 'lblXY';
+        if (s === 'Z') return 'lblZ';
+        if (s === 'C') return 'lblC';
+      }
+      if (el.classList.contains('opx-lbl-slider')) {
+        return el.textContent.indexOf('距离') >= 0 ? 'lblDist' : 'lblSpeed';
+      }
+      if (el.classList.contains('opx-sliderbox')) {
+        return el.querySelector('#jnDist') ? 'sliderDist' : 'sliderSpeed';
+      }
+      return null;
+    }
+
+    const WIDTHS = { lblXY: 40, lblZ: 20, lblC: 20, lblDist: 66, lblSpeed: 60 };
+    const WIDTHS_COMPACT = { lblXY: 34, lblZ: 18, lblC: 16, lblDist: 52, lblSpeed: 48 };
+    let rightOff = { lblDist: 214, lblSpeed: 128, sliderDist: 172, sliderSpeed: 88 };
+
+    function defaults(W) {
+      if (W >= 560) {
+        // 三组：X/Y 组、Z 组（含底部旋转行）、滑块组；组间留白均分
+        const G1 = 162, G2 = 202, G3 = 180;
+        const gap = Math.max(6, (W - G1 - G2 - G3) / 2);
+        const x2 = G1 + gap;
+        const x3 = G1 + G2 + gap * 2;
+        return {
+          // 组1：电源 + X/Y 标签 + 十字键
+          power: [0, 8], lblXY: [77, 2],
+          home: [32, 50], yp: [78, 50], yn: [78, 138],
+          xm: [32, 94], xpark: [78, 94], xp: [124, 94],
+          // 组2：Z 标签 + 定位吸嘴/相机 + Z 列 + 底部 C ↺ P ↻（P 与 Z 列对齐）
+          lblZ: [x2 + 73, 2], zp: [x2 + 64, 50], zpark: [x2 + 64, 94], zn: [x2 + 64, 138],
+          posNozzle: [x2 + 118, 8], posCam: [x2 + 164, 8],
+          lblC: [x2, 190], cm: [x2 + 18, 184], cpark: [x2 + 64, 184], cp: [x2 + 110, 184],
+          // 组3：距离/速度滑块
+          lblDist: [x3, 44], lblSpeed: [x3 + 86, 44],
+          sliderDist: [x3 + 40, 78], sliderSpeed: [x3 + 124, 78]
+        };
+      }
+      // 窄面板：三组紧凑版，组间留白同样均分
+      const C1 = 132, C2 = 166, C3 = 144;
+      const cgap = Math.max(6, (W - C1 - C2 - C3) / 2);
+      const cx2 = C1 + cgap;
+      const cx3 = C1 + C2 + cgap * 2;
+      return {
+        power: [0, 8], lblXY: [63, 2],
+        home: [28, 50], yp: [64, 50], yn: [64, 138],
+        xm: [28, 94], xpark: [64, 94], xp: [100, 94],
+        lblZ: [cx2 + 62, 2], zp: [cx2 + 54, 50], zpark: [cx2 + 54, 94], zn: [cx2 + 54, 138],
+        posNozzle: [cx2 + 98, 8], posCam: [cx2 + 134, 8],
+        lblC: [cx2, 190], cm: [cx2 + 16, 184], cpark: [cx2 + 54, 184], cp: [cx2 + 90, 184],
+        lblDist: [cx3, 44], lblSpeed: [cx3 + 74, 44],
+        sliderDist: [cx3 + 32, 78], sliderSpeed: [cx3 + 96, 78]
+      };
+    }
+
+    function place(el, x, y) {
+      el.style.position = 'absolute';
+      el.style.margin = '0';
+      el.style.left = Math.round(x) + 'px';
+      el.style.top = Math.round(y) + 'px';
+    }
+
+    // 贴右元素在面板宽度变化时重新对齐
+    function relayout() {
+      const W = grid.clientWidth;
+      Object.keys(rightOff).forEach(function(k) {
+        if (refs[k]) refs[k].style.left = Math.round(W - rightOff[k]) + 'px';
+      });
+    }
+    window.__opxRelayout = relayout;
+
+    function init() {
+      if (inited) return;
+      const gRect = grid.getBoundingClientRect();
+      if (gRect.width < 10) { setTimeout(init, 200); return; }
+      inited = true;
+      localStorage.removeItem('opxGridPos');
+      localStorage.removeItem('opxFreePos');
+
+      Array.from(grid.children).forEach(function(el) {
+        if (el.tagName === 'SPAN' && !el.textContent.trim() && !el.classList.length) { el.style.display = 'none'; return; }
+        const k = keyOf(el);
+        if (!k) { el.style.display = 'none'; return; }
+        el.dataset.fkey = k;
+        refs[k] = el;
+      });
+
+      const W = grid.clientWidth;
+      const compact = W < 560;
+      grid.classList.toggle('compact', compact);
+      rightOff = compact
+        ? { lblDist: 144, lblSpeed: 70, sliderDist: 112, sliderSpeed: 48 }
+        : { lblDist: 180, lblSpeed: 94, sliderDist: 140, sliderSpeed: 56 };
+      const widths = compact ? WIDTHS_COMPACT : WIDTHS;
+      const defs = defaults(W);
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (err) { saved = {}; }
+
+      grid.style.display = 'block';
+      grid.style.position = 'relative';
+      grid.style.height = '240px';
+      grid.style.overflow = 'hidden';
+
+      Object.keys(refs).forEach(function(k) {
+        const el = refs[k];
+        const d = defs[k] || [0, 0];
+        const v = saved[k];
+        place(el, v ? v[0] : d[0], v ? v[1] : d[1]);
+        if (widths[k]) el.style.width = widths[k] + 'px';
+      });
+      relayout();
+    }
+
+    function save() {
+      const saved = {};
+      Object.keys(refs).forEach(function(k) {
+        const el = refs[k];
+        saved[k] = [Math.round(parseFloat(el.style.left) || 0), Math.round(parseFloat(el.style.top) || 0)];
+      });
+      localStorage.setItem(STORE_KEY, JSON.stringify(saved));
+    }
+
+    init();
+
+    // 自由拖动：实时跟随鼠标，松手保存像素坐标
+    let dragEl = null, dragging = false, startX = 0, startY = 0, offX = 0, offY = 0;
+    grid.addEventListener('mousedown', function(e) {
+      if (!inited || e.button !== 0) return;
+      if (e.target.closest('input')) return; // 滑块本身用于调值
+      const el = e.target.closest('.opx-grid > *');
+      if (!el || !el.dataset.fkey) return;
+      dragEl = el; startX = e.clientX; startY = e.clientY; dragging = false;
+      const r = el.getBoundingClientRect();
+      offX = e.clientX - r.left;
+      offY = e.clientY - r.top;
+
+      function onMove(ev) {
+        if (!dragging && Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) > 4) {
+          dragging = true;
+          dragEl.style.zIndex = '100';
+          dragEl.style.boxShadow = '0 6px 16px rgba(16,24,40,0.18)';
+          dragEl.style.cursor = 'grabbing';
+          dragEl.style.opacity = '0.95';
+        }
+        if (!dragging) return;
+        ev.preventDefault();
+        const g = grid.getBoundingClientRect();
+        let nx = ev.clientX - g.left - offX;
+        let ny = ev.clientY - g.top - offY;
+        nx = Math.max(0, Math.min(nx, grid.clientWidth - dragEl.offsetWidth));
+        ny = Math.max(0, Math.min(ny, grid.clientHeight - dragEl.offsetHeight));
+        dragEl.style.left = Math.round(nx) + 'px';
+        dragEl.style.top = Math.round(ny) + 'px';
+      }
+      function onUp() {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        if (dragging && dragEl) {
+          dragEl.style.zIndex = '';
+          dragEl.style.boxShadow = '';
+          dragEl.style.cursor = '';
+          dragEl.style.opacity = '';
+          save();
+          suppressClick = true;
+          setTimeout(function() { suppressClick = false; }, 60);
+        }
+        dragEl = null; dragging = false;
+      }
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+
+    grid.addEventListener('click', function(e) {
+      if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
+    window.resetOpLayout = function() {
+      localStorage.removeItem(STORE_KEY);
+      location.reload();
+    };
+  })();
+
+  // 左侧 OpenPnP 面板宽度拖拽
+  (function() {
+    const resizer = document.getElementById('opxResizer');
+    if (!resizer) return;
+    let startX = 0, startW = 0;
+    resizer.addEventListener('mousedown', function(e) {
+      startX = e.clientX;
+      startW = document.getElementById('opxDock').offsetWidth;
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+      e.preventDefault();
+    });
+    function onMove(e) {
+      const maxW = Math.max(520, window.innerWidth - 420);
+      const w = Math.min(Math.max(startW + e.clientX - startX, 560), maxW);
+      document.documentElement.style.setProperty('--opxdock-w', w + 'px');
+      if (window.__opxRelayout) window.__opxRelayout();
+    }
+    function onUp() {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      const w = Math.round(document.getElementById('opxDock').offsetWidth);
+      localStorage.setItem('opxDockW', String(w));
+    }
+  })();
+</script>
+</body>
+</html>
