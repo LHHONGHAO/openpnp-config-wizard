@@ -172,6 +172,7 @@
     .opx-grid { position: relative; width: 100%; }
     .opx-btn { width: 38px; height: 36px; border: 1px solid #dfe3ea; border-radius: 9px; background: #fff; cursor: grab; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(16,24,40,.06); transition: box-shadow .15s, transform .08s, border-color .15s, background .15s; }
     .opx-btn:hover { border-color: #b9cdf3; background: #f7faff; box-shadow: 0 3px 8px rgba(37,99,235,.14); }
+    .opx-jogcard button:disabled, .opx-jogcard button:disabled:hover { opacity: .45; cursor: not-allowed; background: #f1f3f6; border-color: #e2e6ec; box-shadow: none; transform: none; filter: grayscale(1); }
     .opx-btn:active { transform: translateY(1px); background: #eef3fd; }
     .opx-btn img { width: 18px; height: 18px; display: block; }
     .opx-btn img.lg { width: 20px; height: 20px; }
@@ -572,13 +573,16 @@
               <option value="/dev/ttyUSB0">/dev/ttyUSB0</option>
             </select>
           </div>
+          <div class="form-group" style="flex:1 1 110px; min-width:100px; margin:0;">
+            <label>串口通信波特率</label>
+            <select id="baudRate" onchange="renderAll()">
+              <option value="115200" selected>115200 (默认)</option>
+              <option value="250000">250000</option>
+            </select>
+          </div>
           <div class="form-group" style="flex:0 0 auto; margin:0;">
             <label>&nbsp;</label>
             <button class="btn btn-success" id="btnTestComm" onclick="testCommunication()" style="white-space:nowrap;">测试通信</button>
-          </div>
-          <div class="form-group" style="flex:1 1 90px; min-width:80px; margin:0;">
-            <label>通信反馈</label>
-            <div class="comm-feedback" id="commFeedback">未测试</div>
           </div>
         </div>
 
@@ -590,30 +594,6 @@
         <div class="serial-log" id="serialLog" style="margin-top:10px;">[系统就绪] 请点击“连接主板串口”选择冰沙主板对应的 COM 端口（支持 Chrome / Edge 浏览器）...</div>
 
         <div class="board-config" id="boardConfig"></div>
-
-        <div class="grid-3">
-          <div class="form-group">
-            <label>主电源供电电压</label>
-            <select id="boardVoltage" onchange="renderAll()">
-              <option value="24V" selected>24V 直流供电（推荐）</option>
-              <option value="12V">12V 直流供电</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>串口通信波特率</label>
-            <select id="baudRate" onchange="renderAll()">
-              <option value="115200" selected>115200 (默认)</option>
-              <option value="250000">250000</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>相机配置</label>
-            <select id="camMode" onchange="renderAll()">
-              <option value="both" selected>双相机 (Top + Bottom)</option>
-              <option value="top_only">仅顶部相机</option>
-            </select>
-          </div>
-        </div>
 
         <div class="section-title">电机引脚配置（X / Y / Z / C1 / C2）</div>
         <div class="motor-pin-table" id="motorPinTable"></div>
@@ -780,6 +760,13 @@
     logEl.scrollTop = logEl.scrollHeight;
   }
 
+  // 机器操作按钮：未与主板通信成功前禁用（灰色）
+  function setMachineEnabled(on) {
+    document.querySelectorAll('.opx-jogcard button').forEach(function (b) {
+      if (!b.classList.contains('opx-reset')) b.disabled = !on;
+    });
+  }
+
   async function connectSerial() {
     if (!('serial' in navigator)) {
       alert('当前浏览器不支持 Web Serial API，请使用最新版 Chrome 或 Edge 浏览器打开此页面！');
@@ -815,6 +802,7 @@
         if (value) {
           const text = value.trim();
           logSerial('主板返回: ' + text);
+          setMachineEnabled(true);
           const fb = document.getElementById('commFeedback');
           if (fb) {
             fb.textContent = text || '已收到空响应';
@@ -824,6 +812,7 @@
       }
     } catch (e) {
       logSerial('串口读取断开: ' + e.message);
+      setMachineEnabled(false);
     }
   }
 
@@ -1240,19 +1229,21 @@
     `;
   }
 
-  function testCommunication() {
+  async function testCommunication() {
     const port = document.getElementById('boardPort').value;
     const fb = document.getElementById('commFeedback');
-    if (serialWriter) {
-      fb.textContent = `已通过 ${port} 发送测试指令，等待主板反馈...`;
-      fb.style.color = '#10b981';
-      logSerial(`[测试] 端口 ${port} 发送 version`);
-      sendGcode('version');
-    } else {
-      fb.textContent = `未连接：${port} 未打开，无法测试`;
-      fb.style.color = '#ef4444';
-      logSerial(`[测试] 端口 ${port} 未连接或无响应`);
+    if (!serialWriter) {
+      await connectSerial();
+      if (!serialWriter) {
+        if (fb) { fb.textContent = `未连接：${port} 未打开，无法测试`; fb.style.color = '#ef4444'; }
+        logSerial(`[测试] 端口 ${port} 未连接或无响应`);
+        return;
+      }
     }
+    setMachineEnabled(false);
+    if (fb) { fb.textContent = `已通过 ${port} 发送测试指令，等待主板反馈...`; fb.style.color = '#10b981'; }
+    logSerial(`[测试] 端口 ${port} 发送 version`);
+    sendGcode('version');
   }
 
   // 按吸嘴数量动态生成吸嘴旋转电机配置（步进角 + 驱动细分）
@@ -1358,7 +1349,7 @@
     let cfg = [
       `# ====================================================================`,
       `# OpenPnP 贴片机专用主板配置 (由硬件同步向导 v2 自动生成)`,
-      `# 主板: ${(BOARD_PROFILES[currentBoard] || BOARD_PROFILES.smoothie).name} | 供电: ${document.getElementById('boardVoltage').value}`,
+      `# 主板: ${(BOARD_PROFILES[currentBoard] || BOARD_PROFILES.smoothie).name}`,
       `# 机架: ${kinematics} | 机头: ${headCount} x ${headStructLabel} | 吸嘴/头: ${nozzleCount}`,
       `# ====================================================================`,
       ``,
@@ -1568,6 +1559,7 @@
   renderBoardConfig();
   renderMotorPins();
   renderAll();
+  setMachineEnabled(false);
 
   // 操作面板：自由画布 + 预设对齐布局 + 宽度持久化
   (function() {
